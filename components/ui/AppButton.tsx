@@ -2,16 +2,16 @@ import { Colors } from '@/constants/Colors';
 import { Fonts } from '@/constants/Typography';
 import React from 'react';
 import {
-    ActivityIndicator,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    ViewStyle,
+  ActivityIndicator,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  ViewStyle,
 } from 'react-native';
 import Animated, {
-    useAnimatedStyle,
-    useSharedValue,
-    withSpring,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
 } from 'react-native-reanimated';
 
 const AnimTouchable = Animated.createAnimatedComponent(TouchableOpacity);
@@ -51,7 +51,7 @@ export function AppButton({ title, onPress, variant = 'primary', loading, disabl
 }
 
 const styles = StyleSheet.create({
-  base:      { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  base:      { height: 56, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   primary:   { backgroundColor: Colors.primary },
   pink:      { backgroundColor: Colors.pink },
   dark:      { backgroundColor: Colors.charcoal },

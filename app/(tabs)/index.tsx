@@ -3,6 +3,7 @@ import { IMAGES } from '@/constants/Images';
 import { Fonts, FontSizes } from '@/constants/Typography';
 import { useAuth } from '@/store/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import React from 'react';
 import {
   FlatList,
@@ -116,17 +117,21 @@ export default function ProfileScreen() {
           keyExtractor={(s) => s.id}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.hList}
-          renderItem={({ item }) => (
-            <View style={styles.storyWrap}>
-              <Image source={{ uri: item.img }} style={styles.storyImg} />
-              {item.live && (
-                <View style={styles.liveBadge}>
-                  <Text style={styles.liveText}>Live</Text>
-                </View>
-              )}
-            </View>
-          )}
-        />
+          
+          // Dans la section Stories, remplace le renderItem par :
+renderItem={({ item }) => (
+  <TouchableOpacity
+    style={styles.storyWrap}
+    onPress={() => router.push('/story')}
+  >
+    <Image source={{ uri: item.img }} style={styles.storyImg} />
+    {item.live && (
+      <View style={styles.liveBadge}>
+        <Text style={styles.liveText}>Live</Text>
+      </View>
+    )}
+  </TouchableOpacity>
+)}        />
 
         {/* ─── New Items ─── */}
         <SectionHeader title="New Items" action="See All" />

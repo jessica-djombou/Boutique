@@ -1,4 +1,4 @@
-import { Colors } from '@/constants/Colors';
+// app/(tabs)/_layout.tsx — REMPLACER TOUT LE FICHIER
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { Platform } from 'react-native';
@@ -6,13 +6,8 @@ import { Platform } from 'react-native';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 function TabIcon({ name, color, focused }: { name: IconName; color: string; focused: boolean }) {
-  return (
-    <Ionicons
-      name={focused ? name : (`${name}-outline` as IconName)}
-      size={24}
-      color={color}
-    />
-  );
+  const iconName: IconName = focused ? name : `${name}-outline` as IconName;
+  return <Ionicons name={iconName} size={24} color={color} />;
 }
 
 export default function TabsLayout() {
@@ -20,10 +15,10 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.gray,
+        tabBarActiveTintColor: '#3B5EF8',
+        tabBarInactiveTintColor: '#8E8E93',
         tabBarStyle: {
-          backgroundColor: Colors.white,
+          backgroundColor: '#FFFFFF',
           borderTopWidth: 0,
           elevation: 12,
           shadowColor: '#000',
@@ -34,7 +29,10 @@ export default function TabsLayout() {
           paddingBottom: Platform.OS === 'ios' ? 24 : 8,
           paddingTop: 8,
         },
-        tabBarLabelStyle: { fontFamily: 'Poppins-Medium', fontSize: 10 },
+        tabBarLabelStyle: {
+          fontFamily: 'Poppins-Medium',
+          fontSize: 10,
+        },
       }}
     >
       <Tabs.Screen
