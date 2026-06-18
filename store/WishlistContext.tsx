@@ -4,7 +4,8 @@ import React, { createContext, useContext, useState } from 'react';
 type WishCtx = {
   items: Product[];
   has: (id: string) => boolean;
-  toggle: (product: Product) => boolean; // retourne true si ajouté
+  toggle: (product: Product) => boolean;
+  count: number;
 };
 
 const WishlistContext = createContext<WishCtx | null>(null);
@@ -17,15 +18,14 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   const toggle = (product: Product): boolean => {
     if (has(product.id)) {
       setItems(p => p.filter(x => x.id !== product.id));
-      return false; // retiré
-    } else {
-      setItems(p => [...p, product]);
-      return true; // ajouté
+      return false;
     }
+    setItems(p => [...p, product]);
+    return true;
   };
 
   return (
-    <WishlistContext.Provider value={{ items, has, toggle }}>
+    <WishlistContext.Provider value={{ items, has, toggle, count: items.length }}>
       {children}
     </WishlistContext.Provider>
   );
@@ -33,6 +33,6 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
 
 export const useWishlist = () => {
   const ctx = useContext(WishlistContext);
-  if (!ctx) throw new Error('useWishlist doit être dans WishlistProvider');
+  if (!ctx) throw new Error('useWishlist must be inside WishlistProvider');
   return ctx;
 };

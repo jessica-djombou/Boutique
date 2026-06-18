@@ -1,11 +1,11 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, TouchableOpacity } from 'react-native';
-import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/ui/Icon';
-import { useCart } from '@/store/CartContext';
 import { Colors } from '@/constants/Colors';
 import { Fonts, FontSizes } from '@/constants/Typography';
+import { useCart } from '@/store/CartContext';
+import { router } from 'expo-router';
+import React, { useEffect, useRef } from 'react';
+import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const ORDER_NUM = `#SH${Math.floor(Math.random() * 90000) + 10000}`;
 
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   orderLabel: { flex: 1, fontFamily: Fonts.regular, fontSize: 14, color: Colors.gray },
   orderVal:   { fontFamily: Fonts.bold, fontSize: 14, color: Colors.black },
   trackBtn:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, width: '100%', backgroundColor: Colors.primary, height: 56, borderRadius: 28, marginBottom: 14, shadowColor: Colors.primary, shadowOpacity: 0.3, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 6 },
-  trackBtnText: { fontFamily: Fonts.bold, fontSize: 16, color: Colors.white },
+  trackBtnText: { fontFamily: Fonts.bold, fontSize: 16, color: Colors.white , alignContent: 'center',justifyContent: 'center' },
   shopBtn:    { paddingVertical: 12 },
   shopBtnText: { fontFamily: Fonts.semibold, fontSize: 15, color: Colors.gray, textDecorationLine: 'underline' },
 });
