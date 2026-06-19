@@ -1,31 +1,34 @@
-import { Icon } from '@/components/ui/Icon';
-import { Colors } from '@/constants/Colors';
-import { Fonts, FontSizes } from '@/constants/Typography';
-import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
-    Alert,
-    FlatList,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  View, Text, StyleSheet, FlatList, TouchableOpacity,
 } from 'react-native';
+import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-const VOUCHERS = [
-  { id: '1', code: 'SUMMER20', disc: '20% OFF', desc: 'Summer items',      exp: 'Expires Jun 15', daysLeft: 3,  color: '#FF9500', used: false },
-  { id: '2', code: 'LOYAL10',  disc: '10% OFF', desc: 'All orders',        exp: 'Expires Jul 30', daysLeft: 48, color: Colors.primary, used: false },
-  { id: '3', code: 'NEWUSER',  disc: '$5 OFF',  desc: 'First purchase',    exp: 'Expires Dec 31', daysLeft: 202, color: Colors.success, used: false },
-  { id: '4', code: 'FLASH50',  disc: '50% OFF', desc: 'Flash sale items',  exp: 'Expired Jun 1',  daysLeft: -11, color: Colors.gray, used: true  },
-];
+import { Icon }       from '@/components/ui/Icon';
+import { useVoucher } from '@/store/VoucherContext';
+import { useToast }   from '@/components/ui/Toast';
+import { copyText, hapticLight, hapticSuccess } from '@/utils/actions';
+import { Colors } from '@/constants/Colors';
+import { Fonts, FontSizes } from '@/constants/Typography';
 
 export default function MyVouchersScreen() {
-  const [tab, setTab] = useState<'active' | 'used'>('active');
+  const { savedVouchers, activeVoucher, applyVoucher, removeVoucher } = useVoucher();
+  const toast = useToast();
+  const [tab, setTab] = useState<'available' | 'used'>('available');
 
-  const active = VOUCHERS.filter(v => !v.used && v.daysLeft > 0);
-  const used   = VOUCHERS.filter(v => v.used || v.daysLeft <= 0);
-  const data   = tab === 'active' ? active : used;
+  // ✅ Copier + appliquer le voucher
+  const handleUse = (v: typeof savedVouchers[0]) => {
+    hapticSuccess();
+    applyVoucher(v);
+    toast.success(`Voucher "${v.code}" appliqué ! ✅`, v.description);
+    router.push('/payment');
+  };
+
+  // ✅ Copier code avec Clipboard réel
+  const handleCopy = async (code: string) => {
+    await copyText(code);
+    toast.success(`Code "${code}" copié !`, 'Colle-le dans le champ de paiement');
+  };
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -33,78 +36,103 @@ export default function MyVouchersScreen() {
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Icon name="arrow-back" size={22} color={Colors.black} />
         </TouchableOpacity>
-        <Text style={styles.title}>My Vouchers</Text>
-        <View style={{ width: 40 }} />
+        <Text style={styles.title}>Mes Vouchers</Text>
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={() => { hapticLight(); router.push('/add-voucher'); }}
+        >
+          <Icon family="ion" name="add" size={22} color={Colors.primary} />
+        </TouchableOpacity>
       </View>
 
       {/* Tabs */}
       <View style={styles.tabs}>
-        <TouchableOpacity
-          style={[styles.tab, tab === 'active' && styles.tabOn]}
-          onPress={() => setTab('active')}
-        >
-          <Text style={[styles.tabText, tab === 'active' && styles.tabTextOn]}>
-            Active ({active.length})
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tab, tab === 'used' && styles.tabOn]}
-          onPress={() => setTab('used')}
-        >
-          <Text style={[styles.tabText, tab === 'used' && styles.tabTextOn]}>
-            Used / Expired ({used.length})
-          </Text>
-        </TouchableOpacity>
+        {(['available', 'used'] as const).map((t) => (
+          <TouchableOpacity
+            key={t}
+            style={[styles.tab, tab === t && styles.tabOn]}
+            onPress={() => { hapticLight(); setTab(t); }}
+          >
+            <Text style={[styles.tabText, tab === t && styles.tabTextOn]}>
+              {t === 'available' ? `Disponibles (${savedVouchers.length})` : 'Utilisés (0)'}
+            </Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
       <FlatList
-        data={data}
-        keyExtractor={(v) => v.id}
+        data={tab === 'available' ? savedVouchers : []}
+        keyExtractor={(v) => v.code}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => {
-          const expiring = item.daysLeft > 0 && item.daysLeft <= 5;
-          const expired  = item.daysLeft <= 0;
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <Text style={styles.emptyIcon}>🎟️</Text>
+            <Text style={styles.emptyText}>
+              {tab === 'available' ? 'Aucun voucher disponible' : 'Aucun voucher utilisé'}
+            </Text>
+            {tab === 'available' && (
+              <TouchableOpacity
+                style={styles.addVoucherBtn}
+                onPress={() => router.push('/add-voucher')}
+              >
+                <Text style={styles.addVoucherText}>Ajouter un code</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        }
+        renderItem={({ item: v }) => {
+          const isActive = activeVoucher?.code === v.code;
           return (
-            <View style={[styles.card, { borderLeftColor: item.color }, expired && styles.cardExpired]}>
-              {/* Écran 83 : expiring warning */}
-              {expiring && (
-                <View style={styles.expiringBanner}>
-                  <Icon family="ion" name="alarm" size={14} color="#FF9500" />
-                  <Text style={styles.expiringText}>
-                    Expires in {item.daysLeft} days — Use it before it's gone!
+            <View style={[styles.vCard, isActive && styles.vCardActive]}>
+              {/* Notches */}
+              <View style={styles.notchL} />
+              <View style={styles.notchR} />
+
+              <View style={styles.vCardTop}>
+                <View style={styles.discountCircle}>
+                  <Text style={styles.discountNum}>
+                    {v.type === 'percent' ? `${v.discount}%` : `$${v.discount}`}
                   </Text>
+                  <Text style={styles.discountOff}>OFF</Text>
                 </View>
-              )}
-              <View style={styles.cardMain}>
-                <View style={[styles.discBox, { backgroundColor: item.color + '18' }]}>
-                  <Icon family="mci" name="ticket-percent" size={24} color={item.color} />
-                  <Text style={[styles.discText, { color: item.color }]}>{item.disc}</Text>
+                <View style={styles.vInfo}>
+                  <View style={styles.codeRow}>
+                    <Text style={styles.vCode}>{v.code}</Text>
+                    {isActive && (
+                      <View style={styles.activeBadge}>
+                        <Text style={styles.activeBadgeText}>Actif</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={styles.vDesc}>{v.description}</Text>
+                  <Text style={styles.vExpires}>Expire : {v.expires}</Text>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.codeText}>{item.code}</Text>
-                  <Text style={styles.descText}>{item.desc}</Text>
-                  <Text style={[styles.expText, expiring && { color: '#FF9500' }, expired && { color: Colors.gray }]}>
-                    {item.exp}
-                  </Text>
-                </View>
-                {!expired && (
+              </View>
+
+              <View style={styles.vDivider} />
+
+              <View style={styles.vActions}>
+                {/* ✅ Copier actif */}
+                <TouchableOpacity style={styles.copyBtn} onPress={() => handleCopy(v.code)}>
+                  <Icon family="feather" name="copy" size={16} color={Colors.gray} />
+                  <Text style={styles.copyText}>Copier</Text>
+                </TouchableOpacity>
+
+                {/* ✅ Utiliser actif */}
+                {isActive ? (
                   <TouchableOpacity
-                    style={[styles.useBtn, { backgroundColor: item.color }]}
-                    onPress={() => {
-                      Alert.alert('Voucher copié!', `Le code ${item.code} a été copié.`);
-                    }}
+                    style={styles.removeBtn}
+                    onPress={() => { hapticLight(); removeVoucher(); toast.info('Voucher retiré'); }}
                   >
-                    <Text style={styles.useBtnText}>Use</Text>
+                    <Text style={styles.removeBtnText}>Retirer</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity style={styles.useBtn} onPress={() => handleUse(v)}>
+                    <Icon family="ion" name="cart-outline" size={15} color={Colors.white} />
+                    <Text style={styles.useBtnText}>Utiliser</Text>
                   </TouchableOpacity>
                 )}
-              </View>
-              {/* Dashed separator */}
-              <View style={styles.dashedLine} />
-              <View style={styles.cardFooter}>
-                <Icon family="feather" name="copy" size={14} color={Colors.gray} />
-                <Text style={styles.copyText}>{item.code}</Text>
-                <Text style={styles.tapText}>Tap to copy</Text>
               </View>
             </View>
           );
@@ -115,30 +143,43 @@ export default function MyVouchersScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe:            { flex: 1, backgroundColor: Colors.white },
-  header:          { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12 },
-  backBtn:         { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
-  title:           { fontFamily: Fonts.bold, fontSize: FontSizes.lg, color: Colors.black },
-  tabs:            { flexDirection: 'row', marginHorizontal: 20, backgroundColor: Colors.lightGray, borderRadius: 14, padding: 4, marginBottom: 16 },
-  tab:             { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 12 },
-  tabOn:           { backgroundColor: Colors.white, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, elevation: 2 },
-  tabText:         { fontFamily: Fonts.medium, fontSize: 13, color: Colors.gray },
-  tabTextOn:       { color: Colors.black, fontFamily: Fonts.bold },
-  list:            { paddingHorizontal: 20, gap: 16, paddingBottom: 40 },
-  card:            { backgroundColor: Colors.white, borderRadius: 18, borderWidth: 1, borderColor: Colors.border, borderLeftWidth: 5, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 12, elevation: 3 },
-  cardExpired:     { opacity: 0.55 },
-  expiringBanner:  { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFF8EC', paddingHorizontal: 16, paddingVertical: 9 },
-  expiringText:    { fontFamily: Fonts.medium, fontSize: 12, color: '#FF9500', flex: 1 },
-  cardMain:        { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
-  discBox:         { width: 70, height: 70, borderRadius: 16, justifyContent: 'center', alignItems: 'center', gap: 3 },
-  discText:        { fontFamily: Fonts.bold, fontSize: 14 },
-  codeText:        { fontFamily: Fonts.bold, fontSize: 18, color: Colors.black, letterSpacing: 1 },
-  descText:        { fontFamily: Fonts.regular, fontSize: 13, color: Colors.gray, marginTop: 3 },
-  expText:         { fontFamily: Fonts.medium, fontSize: 12, color: Colors.gray, marginTop: 4 },
-  useBtn:          { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 12 },
-  useBtnText:      { fontFamily: Fonts.bold, fontSize: 13, color: Colors.white },
-  dashedLine:      { height: 1, marginHorizontal: 16, borderStyle: 'dashed', borderWidth: 0.8, borderColor: Colors.border },
-  cardFooter:      { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, paddingHorizontal: 16 },
-  copyText:        { fontFamily: Fonts.bold, fontSize: 14, color: Colors.black, flex: 1, letterSpacing: 1 },
-  tapText:         { fontFamily: Fonts.regular, fontSize: 12, color: Colors.gray },
+  safe:           { flex: 1, backgroundColor: '#F5F5F7' },
+  header:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12, backgroundColor: Colors.white },
+  backBtn:        { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
+  title:          { fontFamily: Fonts.bold, fontSize: FontSizes.lg, color: Colors.black },
+  addBtn:         { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primaryLight, justifyContent: 'center', alignItems: 'center' },
+  tabs:           { flexDirection: 'row', margin: 16, borderRadius: 14, backgroundColor: Colors.lightGray, padding: 4 },
+  tab:            { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 12 },
+  tabOn:          { backgroundColor: Colors.white, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 4, elevation: 2 },
+  tabText:        { fontFamily: Fonts.medium, fontSize: 13, color: Colors.gray },
+  tabTextOn:      { color: Colors.primary, fontFamily: Fonts.bold },
+  list:           { paddingHorizontal: 16, paddingBottom: 40, gap: 16 },
+  vCard:          { backgroundColor: Colors.white, borderRadius: 20, overflow: 'hidden', position: 'relative', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, elevation: 3 },
+  vCardActive:    { borderWidth: 2, borderColor: Colors.primary },
+  notchL:         { position: 'absolute', left: -12, top: '55%', marginTop: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: '#F5F5F7' },
+  notchR:         { position: 'absolute', right: -12, top: '55%', marginTop: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: '#F5F5F7' },
+  vCardTop:       { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 },
+  discountCircle: { width: 70, height: 70, borderRadius: 35, backgroundColor: Colors.primaryLight, justifyContent: 'center', alignItems: 'center' },
+  discountNum:    { fontFamily: Fonts.bold, fontSize: 18, color: Colors.primary },
+  discountOff:    { fontFamily: Fonts.bold, fontSize: 10, color: Colors.primary },
+  vInfo:          { flex: 1 },
+  codeRow:        { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  vCode:          { fontFamily: Fonts.bold, fontSize: 18, color: Colors.black, letterSpacing: 2 },
+  activeBadge:    { backgroundColor: Colors.primary, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  activeBadgeText:{ fontFamily: Fonts.bold, fontSize: 10, color: Colors.white },
+  vDesc:          { fontFamily: Fonts.regular, fontSize: 13, color: Colors.gray },
+  vExpires:       { fontFamily: Fonts.regular, fontSize: 11, color: Colors.mediumGray, marginTop: 4 },
+  vDivider:       { height: 1, backgroundColor: Colors.lightGray, marginHorizontal: 18, borderStyle: 'dashed' },
+  vActions:       { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 14 },
+  copyBtn:        { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, backgroundColor: Colors.lightGray },
+  copyText:       { fontFamily: Fonts.medium, fontSize: 13, color: Colors.gray },
+  useBtn:         { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primary, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 14 },
+  useBtnText:     { fontFamily: Fonts.bold, fontSize: 14, color: Colors.white },
+  removeBtn:      { backgroundColor: Colors.danger + '18', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
+  removeBtnText:  { fontFamily: Fonts.bold, fontSize: 14, color: Colors.danger },
+  empty:          { alignItems: 'center', paddingTop: 60, paddingHorizontal: 40 },
+  emptyIcon:      { fontSize: 52, marginBottom: 14 },
+  emptyText:      { fontFamily: Fonts.semibold, fontSize: 16, color: Colors.gray, textAlign: 'center', marginBottom: 20 },
+  addVoucherBtn:  { backgroundColor: Colors.primary, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 20 },
+  addVoucherText: { fontFamily: Fonts.bold, fontSize: 14, color: Colors.white },
 });

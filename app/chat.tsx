@@ -1,314 +1,229 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
-  View, Text, StyleSheet, TextInput, TouchableOpacity,
-  FlatList, Image, KeyboardAvoidingView, Platform,
-  Animated, ScrollView,
+  View, Text, StyleSheet, FlatList, TextInput,
+  TouchableOpacity, Image, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Icon } from '@/components/ui/Icon';
+import * as ImagePicker from 'expo-image-picker';
+import { Icon }       from '@/components/ui/Icon';
+import { useVoucher } from '@/store/VoucherContext';
+import { useToast }   from '@/components/ui/Toast';
+import { copyText, hapticLight, hapticSuccess } from '@/utils/actions';
 import { Colors } from '@/constants/Colors';
 import { Fonts, FontSizes } from '@/constants/Typography';
 import { IMAGES } from '@/constants/Images';
 
-type ChatState = 'questions' | 'connecting' | 'chatting' | 'rating';
-
 type Msg = {
-  id: string; role: 'user' | 'agent';
-  type: 'text' | 'voucher' | 'options';
-  text?: string;
-  options?: string[];
-  voucher?: { code: string; discount: string };
+  id: string; from: 'user' | 'bot'; text?: string;
+  img?: string; isVoucher?: boolean; voucherCode?: string;
 };
 
-const QUESTION_GROUPS = [
-  ['Where is my order?', 'Track my delivery', 'Change delivery address'],
-  ['Payment issue',      'Request a refund',  'Payment declined'],
-  ['Return an item',     'Wrong item received', 'Item damaged'],
+const QUICK  = ['Où est ma commande ?', 'Retour & remboursement', 'Problème de paiement', 'Annuler une commande'];
+const BOT_AVATAR = IMAGES.recent2;
+
+const INIT_MSGS: Msg[] = [
+  { id: '1', from: 'bot', text: 'Bonjour ! 👋 Je suis l\'assistant Shoppe. Comment puis-je t\'aider aujourd\'hui ?' },
+  { id: '2', from: 'bot', text: 'Tu peux me poser des questions sur ta commande, les retours, ou tout autre sujet. Je suis là pour toi ! 😊' },
 ];
 
-const BOT_REPLIES: Record<string, Msg[]> = {
-  'Where is my order?': [
-    { id: 'b1', role: 'agent', type: 'text', text: 'Sure! Your order #SH48291 is currently out for delivery. Expected today between 2PM - 5PM 🚚' },
-    { id: 'b2', role: 'agent', type: 'text', text: 'Is there anything else I can help you with?' },
-  ],
-  'Request a refund': [
-    { id: 'b3', role: 'agent', type: 'text', text: 'I\'m sorry to hear that! I\'ll process your refund right away. Please allow 3-5 business days.' },
-    { id: 'b4', role: 'agent', type: 'voucher', voucher: { code: 'SORRY15', discount: '15% off your next order' } },
-  ],
-  'default': [
-    { id: 'bd', role: 'agent', type: 'text', text: 'I understand! Let me look into that for you right away.' },
-    { id: 'bd2', role: 'agent', type: 'text', text: 'Could you provide your order number so I can better assist you?' },
-  ],
-};
-
 export default function ChatScreen() {
-  const [state,    setState]    = useState<ChatState>('questions');
-  const [qGroup,   setQGroup]   = useState(0);
-  const [messages, setMessages] = useState<Msg[]>([]);
-  const [input,    setInput]    = useState('');
-  const [typing,   setTyping]   = useState(false);
-  const [rating,   setRating]   = useState(0);
-  const [rated,    setRated]    = useState(false);
-  const listRef  = useRef<FlatList>(null);
-  const dotAnim  = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
-  const connectAnim = useRef(new Animated.Value(0)).current;
+  const { saveVoucher } = useVoucher();
+  const toast = useToast();
+  const listRef = useRef<FlatList>(null);
 
-  useEffect(() => {
-    if (state === 'connecting') {
-      Animated.loop(Animated.timing(connectAnim, { toValue: 1, duration: 1200, useNativeDriver: true })).start();
-      setTimeout(() => {
-        setState('chatting');
-        addAgentMsg({ id: 'init', role: 'agent', type: 'text', text: 'Hello! 👋 I\'m Sara, your Shoppe support agent. How can I help you today?' });
-      }, 2500);
-    }
-  }, [state]);
+  const [msgs,       setMsgs]      = useState<Msg[]>(INIT_MSGS);
+  const [text,       setText]      = useState('');
+  const [connected,  setConnected] = useState(false);
+  const [rated,      setRated]     = useState(false);
+  const [rating,     setRating]    = useState(0);
 
-  useEffect(() => {
-    if (typing) {
-      const anims = dotAnim.map((d, i) =>
-        Animated.loop(Animated.sequence([
-          Animated.delay(i * 150),
-          Animated.timing(d, { toValue: -6, duration: 300, useNativeDriver: true }),
-          Animated.timing(d, { toValue: 0,  duration: 300, useNativeDriver: true }),
-        ]))
-      );
-      anims.forEach(a => a.start());
-      return () => anims.forEach(a => a.stop());
-    }
-  }, [typing]);
-
-  const addAgentMsg = (msg: Msg) => {
-    setMessages(p => [...p, msg]);
-    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+  const addMsg = (msg: Omit<Msg, 'id'>) => {
+    const newMsg = { ...msg, id: Date.now().toString() };
+    setMsgs((p) => [...p, newMsg]);
+    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 150);
+    return newMsg;
   };
 
-  const sendMessage = (text: string) => {
-    const userMsg: Msg = { id: Date.now().toString(), role: 'user', type: 'text', text };
-    setMessages(p => [...p, userMsg]);
-    setInput('');
-    setTyping(true);
-    const replies = BOT_REPLIES[text] ?? BOT_REPLIES['default'];
+  const handleSend = () => {
+    if (!text.trim()) return;
+    hapticLight();
+    const userText = text;
+    setText('');
+    addMsg({ from: 'user', text: userText });
     setTimeout(() => {
-      setTyping(false);
-      replies.forEach((r, i) => setTimeout(() => addAgentMsg({ ...r, id: `${r.id}-${Date.now()}` }), i * 800));
-    }, 1500);
-    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+      const lower = userText.toLowerCase();
+      if (lower.includes('commande') || lower.includes('livraison')) {
+        addMsg({ from: 'bot', text: 'Je consulte le statut de ta commande... Ta commande #SH64466 est en transit. Livraison prévue vendredi !' });
+      } else if (lower.includes('retour') || lower.includes('remboursement')) {
+        addMsg({ from: 'bot', text: 'Pour un retour, tu as 30 jours à partir de la réception. Je vais créer une étiquette de retour pour toi. Quel article souhaites-tu retourner ?' });
+      } else if (lower.includes('voucher') || lower.includes('promo') || lower.includes('code')) {
+        addMsg({ from: 'bot', text: 'Voici un voucher exclusif pour toi ! 🎁', isVoucher: true, voucherCode: 'CHAT15' });
+      } else if (lower.includes('annul')) {
+        addMsg({ from: 'bot', text: 'Je vérifie si ta commande peut encore être annulée... Ta commande est déjà en préparation, l\'annulation n\'est plus possible. Je peux initier un retour dès réception si tu le souhaites.' });
+      } else {
+        addMsg({ from: 'bot', text: 'Merci pour ta question ! Un de nos agents va reprendre cette conversation dans quelques instants. Temps d\'attente estimé : 2 minutes ⏱' });
+        if (!connected) setTimeout(() => { setConnected(true); addMsg({ from: 'bot', text: '✅ Agent Sarah connecté. Bonjour ! Comment puis-je t\'aider ?' }); }, 3000);
+      }
+    }, 800);
   };
 
-  const handleQuestion = (q: string) => {
-    if (qGroup < QUESTION_GROUPS.length - 1) {
-      setQGroup(g => g + 1);
-    } else {
-      setState('connecting');
-      setTimeout(() => sendMessage(q), 3000);
+  const handleQuick = (q: string) => {
+    hapticLight();
+    setText(q);
+    setTimeout(() => handleSend(), 100);
+  };
+
+  // ✅ Attach — ImagePicker réel
+  const handleAttach = async () => {
+    hapticLight();
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.7,
+    });
+    if (!result.canceled) {
+      addMsg({ from: 'user', img: result.assets[0].uri });
+      setTimeout(() => addMsg({ from: 'bot', text: 'J\'ai bien reçu ton image. Je vais vérifier ça avec notre équipe technique !' }), 1000);
     }
   };
 
-  /* ── Rating (Écran 80) ── */
-  if (state === 'rating') {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <View style={styles.ratingWrap}>
-          <Icon family="mci" name="star-circle" size={64} color="#FFB800" />
-          <Text style={styles.ratingTitle}>Rate Our Service</Text>
-          <Text style={styles.ratingSub}>How was your experience with Sara today?</Text>
-          <View style={styles.ratingStars}>
-            {Array.from({ length: 5 }).map((_, i) => (
-              <TouchableOpacity key={i} onPress={() => setRating(i + 1)}>
-                <Icon family="fa5" name="star" size={40} color={rating > i ? '#FFB800' : Colors.lightGray} />
-              </TouchableOpacity>
-            ))}
-          </View>
-          {['Terrible','Poor','Average','Good','Excellent'].map((l, i) => (
-            rating === i + 1 && <Text key={l} style={styles.ratingLabel}>{l}</Text>
-          ))}
-          {rated
-            ? <View style={styles.ratedWrap}>
-                <Icon family="ion" name="checkmark-circle" size={48} color={Colors.success} />
-                <Text style={styles.ratedText}>Thank you for your feedback!</Text>
-                <TouchableOpacity style={styles.closeBtn} onPress={() => router.back()}>
-                  <Text style={styles.closeBtnText}>Close Chat</Text>
-                </TouchableOpacity>
-              </View>
-            : <TouchableOpacity
-                style={[styles.submitRatingBtn, !rating && { opacity: 0.5 }]}
-                disabled={!rating}
-                onPress={() => setRated(true)}
-              >
-                <Text style={styles.submitRatingText}>Submit Rating</Text>
-              </TouchableOpacity>
-          }
-        </View>
-      </SafeAreaView>
-    );
-  }
+  // ✅ Copy voucher avec Clipboard réel
+  const handleCopyVoucher = async (code: string) => {
+    await copyText(code);
+    const voucher = { code, discount: 15, type: 'percent' as const, description: '15% code chat exclusif', expires: 'Dans 7 jours' };
+    saveVoucher(voucher);
+    toast.success(`Code "${code}" copié ! 🎉`, 'Ajouté à tes vouchers automatiquement');
+  };
 
-  /* ── Questions (Écrans 68-70) ── */
-  if (state === 'questions') {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <LinearGradient colors={[Colors.primary, '#6B8EFF']} style={styles.chatHeader}>
-          <TouchableOpacity style={styles.chatBackBtn} onPress={() => router.back()}>
-            <Icon name="arrow-back" size={20} color={Colors.white} />
-          </TouchableOpacity>
-          <View style={styles.chatAgentInfo}>
-            <Image source={{ uri: IMAGES.recent1 }} style={styles.agentAvatar} />
-            <View>
-              <Text style={styles.agentName}>Shoppe Support</Text>
-              <View style={styles.onlineRow}>
-                <View style={styles.onlineDot} />
-                <Text style={styles.onlineText}>Online now</Text>
-              </View>
-            </View>
-          </View>
-          <TouchableOpacity>
-            <Icon family="ion" name="ellipsis-vertical" size={20} color={Colors.white} />
-          </TouchableOpacity>
-        </LinearGradient>
+  const handleRate = (r: number) => {
+    setRating(r);
+    setRated(true);
+    hapticSuccess();
+    toast.success('Merci pour ton avis ! ⭐', `Tu as donné ${r}/5 étoiles`);
+    setTimeout(() => router.back(), 1500);
+  };
 
-        <View style={styles.questionsWrap}>
-          <View style={styles.botBubble}>
-            <Image source={{ uri: IMAGES.recent1 }} style={styles.botAvatar} />
-            <View style={styles.bubbleContent}>
-              <Text style={styles.bubbleText}>Hi! 👋 How can I help you today? Please select a topic:</Text>
-            </View>
-          </View>
-          <View style={styles.qBtnGroup}>
-            {QUESTION_GROUPS[qGroup].map((q) => (
-              <TouchableOpacity key={q} style={styles.qBtn} onPress={() => handleQuestion(q)}>
-                <Text style={styles.qBtnText}>{q}</Text>
-                <Icon family="ion" name="chevron-forward" size={16} color={Colors.primary} />
-              </TouchableOpacity>
-            ))}
-          </View>
-          <Text style={styles.qPageHint}>
-            {qGroup + 1} / {QUESTION_GROUPS.length} topics
-          </Text>
-          <TouchableOpacity style={styles.qTypePref} onPress={() => setState('connecting')}>
-            <Icon family="feather" name="message-square" size={16} color={Colors.gray} />
-            <Text style={styles.qTypeText}>Type your own message</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  /* ── Connecting (Écran 71) ── */
-  if (state === 'connecting') {
-    const spin = connectAnim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-    return (
-      <SafeAreaView style={styles.safe}>
-        <LinearGradient colors={[Colors.primary, '#6B8EFF']} style={styles.chatHeader}>
-          <TouchableOpacity style={styles.chatBackBtn} onPress={() => router.back()}>
-            <Icon name="arrow-back" size={20} color={Colors.white} />
-          </TouchableOpacity>
-          <Text style={styles.connectTitle}>Connecting...</Text>
-          <View style={{ width: 36 }} />
-        </LinearGradient>
-        <View style={styles.connectWrap}>
-          <Animated.View style={{ transform: [{ rotate: spin }] }}>
-            <Icon family="mci" name="loading" size={64} color={Colors.primary} />
-          </Animated.View>
-          <Text style={styles.connectText}>Finding an available agent</Text>
-          <Text style={styles.connectSub}>Average wait: &lt; 1 minute</Text>
-          <View style={styles.agentPreview}>
-            <Image source={{ uri: IMAGES.recent1 }} style={styles.agentPreviewImg} />
-            <View>
-              <Text style={styles.agentPreviewName}>Sara M.</Text>
-              <Text style={styles.agentPreviewRole}>Customer Support Specialist</Text>
-            </View>
-          </View>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  /* ── Chat (Écrans 72-79) ── */
   return (
     <SafeAreaView style={styles.safe}>
-      <LinearGradient colors={[Colors.primary, '#6B8EFF']} style={styles.chatHeader}>
-        <TouchableOpacity style={styles.chatBackBtn} onPress={() => router.back()}>
-          <Icon name="arrow-back" size={20} color={Colors.white} />
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <Icon name="arrow-back" size={22} color={Colors.black} />
         </TouchableOpacity>
-        <View style={styles.chatAgentInfo}>
-          <Image source={{ uri: IMAGES.recent1 }} style={styles.agentAvatar} />
+        <View style={styles.headerCenter}>
+          <Image source={{ uri: BOT_AVATAR }} style={styles.botAvatar} />
           <View>
-            <Text style={styles.agentName}>Sara M.</Text>
-            <Text style={styles.onlineText}>Customer Support</Text>
+            <Text style={styles.botName}>Support Shoppe</Text>
+            <View style={styles.onlineRow}>
+              <View style={styles.onlineDot} />
+              <Text style={styles.onlineText}>{connected ? 'Agent connecté' : 'Bot · En ligne'}</Text>
+            </View>
           </View>
         </View>
-        <TouchableOpacity onPress={() => setState('rating')}>
-          <Icon family="ion" name="star-outline" size={22} color={Colors.white} />
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.push('/order-status')}>
+          <Icon family="mci" name="truck-fast-outline" size={22} color={Colors.primary} />
         </TouchableOpacity>
-      </LinearGradient>
+      </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <FlatList
-          ref={listRef}
-          data={messages}
-          keyExtractor={(m) => m.id}
-          contentContainerStyle={styles.msgList}
-          showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => {
-            const isUser = item.role === 'user';
-            return (
-              <View style={[styles.msgRow, isUser && styles.msgRowRight]}>
-                {!isUser && <Image source={{ uri: IMAGES.recent1 }} style={styles.botAvatar} />}
-                <View style={[styles.bubble, isUser ? styles.bubbleUser : styles.bubbleAgent]}>
-                  {item.type === 'text' && (
-                    <Text style={[styles.bubbleText, isUser && styles.bubbleTextUser]}>
-                      {item.text}
-                    </Text>
-                  )}
-                  {item.type === 'voucher' && item.voucher && (
-                    <View style={styles.voucherBubble}>
-                      <Icon family="mci" name="ticket-percent" size={24} color={Colors.primary} />
-                      <Text style={styles.voucherCode}>{item.voucher.code}</Text>
-                      <Text style={styles.voucherDisc}>{item.voucher.discount}</Text>
-                      <TouchableOpacity style={styles.copyBtn}>
-                        <Icon family="feather" name="copy" size={14} color={Colors.primary} />
-                        <Text style={styles.copyText}>Copy Code</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                </View>
-              </View>
-            );
-          }}
-          ListFooterComponent={typing ? (
-            <View style={styles.msgRow}>
-              <Image source={{ uri: IMAGES.recent1 }} style={styles.botAvatar} />
-              <View style={[styles.bubble, styles.bubbleAgent, styles.typingBubble]}>
-                {dotAnim.map((d, i) => (
-                  <Animated.View key={i} style={[styles.typingDot, { transform: [{ translateY: d }] }]} />
+      {/* Messages */}
+      <FlatList
+        ref={listRef}
+        data={msgs}
+        keyExtractor={(m) => m.id}
+        contentContainerStyle={styles.msgList}
+        showsVerticalScrollIndicator={false}
+        ListFooterComponent={
+          !rated ? (
+            <View style={styles.ratingCard}>
+              <Text style={styles.ratingTitle}>Comment s'est passé cet échange ?</Text>
+              <View style={styles.starsRow}>
+                {[1, 2, 3, 4, 5].map((r) => (
+                  <TouchableOpacity key={r} onPress={() => handleRate(r)}>
+                    <Text style={{ fontSize: 30, opacity: r <= rating ? 1 : 0.3 }}>⭐</Text>
+                  </TouchableOpacity>
                 ))}
               </View>
             </View>
-          ) : null}
-        />
+          ) : (
+            <View style={styles.ratedCard}>
+              <Icon family="ion" name="checkmark-circle" size={24} color={Colors.success} />
+              <Text style={styles.ratedText}>Merci pour ton retour !</Text>
+            </View>
+          )
+        }
+        renderItem={({ item }) => {
+          const isUser = item.from === 'user';
+          return (
+            <View style={[styles.msgRow, isUser && styles.msgRowUser]}>
+              {!isUser && <Image source={{ uri: BOT_AVATAR }} style={styles.msgAvatar} />}
+              <View style={[styles.bubble, isUser ? styles.bubbleUser : styles.bubbleBot]}>
+                {item.img ? (
+                  <Image source={{ uri: item.img }} style={styles.msgImg} />
+                ) : item.isVoucher ? (
+                  <View>
+                    <Text style={styles.msgText}>{item.text}</Text>
+                    <View style={styles.voucherBubble}>
+                      <Icon family="mci" name="ticket-percent-outline" size={18} color={Colors.primary} />
+                      <Text style={styles.voucherCode}>{item.voucherCode}</Text>
+                      {/* ✅ Copy voucher avec Clipboard */}
+                      <TouchableOpacity
+                        style={styles.copyVoucherBtn}
+                        onPress={() => handleCopyVoucher(item.voucherCode!)}
+                      >
+                        <Icon family="feather" name="copy" size={14} color={Colors.primary} />
+                        <Text style={styles.copyVoucherText}>Copier</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ) : (
+                  <Text style={[styles.msgText, isUser && styles.msgTextUser]}>
+                    {item.text}
+                  </Text>
+                )}
+              </View>
+            </View>
+          );
+        }}
+      />
 
-        {/* Input */}
-        <View style={styles.inputBar}>
-          <TouchableOpacity style={styles.attachBtn}>
-            <Icon family="feather" name="paperclip" size={20} color={Colors.gray} />
-          </TouchableOpacity>
-          <TextInput
-            style={styles.chatInput}
-            placeholder="Type a message..."
-            placeholderTextColor={Colors.mediumGray}
-            value={input}
-            onChangeText={setInput}
-            multiline
-            returnKeyType="send"
+      {/* Questions rapides */}
+      {msgs.length <= 3 && (
+        <View style={styles.quickArea}>
+          <FlatList
+            horizontal data={QUICK} keyExtractor={(q) => q}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+            renderItem={({ item }) => (
+              <TouchableOpacity style={styles.quickChip} onPress={() => handleQuick(item)}>
+                <Text style={styles.quickText}>{item}</Text>
+              </TouchableOpacity>
+            )}
           />
+        </View>
+      )}
+
+      {/* Input */}
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.inputBar}>
+          {/* ✅ Attach actif */}
+          <TouchableOpacity style={styles.attachBtn} onPress={handleAttach}>
+            <Icon family="ion" name="attach" size={22} color={Colors.gray} />
+          </TouchableOpacity>
+          <View style={styles.inputBox}>
+            <TextInput
+              style={styles.input}
+              placeholder="Écris un message..."
+              placeholderTextColor={Colors.mediumGray}
+              value={text}
+              onChangeText={setText}
+              multiline
+            />
+          </View>
           <TouchableOpacity
-            style={[styles.sendBtn, !input.trim() && { opacity: 0.5 }]}
-            disabled={!input.trim()}
-            onPress={() => sendMessage(input.trim())}
+            style={[styles.sendBtn, !text.trim() && styles.sendBtnOff]}
+            onPress={handleSend}
+            disabled={!text.trim()}
           >
-            <Icon family="feather" name="send" size={18} color={Colors.white} />
+            <Icon family="ion" name="send" size={18} color={Colors.white} />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -318,64 +233,40 @@ export default function ChatScreen() {
 
 const styles = StyleSheet.create({
   safe:            { flex: 1, backgroundColor: Colors.white },
-  chatHeader:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
-  chatBackBtn:     { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center' },
-  chatAgentInfo:   { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  agentAvatar:     { width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: Colors.white },
-  agentName:       { fontFamily: Fonts.bold, fontSize: 15, color: Colors.white },
-  onlineRow:       { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  onlineDot:       { width: 7, height: 7, borderRadius: 3.5, backgroundColor: Colors.success },
-  onlineText:      { fontFamily: Fonts.regular, fontSize: 12, color: 'rgba(255,255,255,0.85)' },
-  connectTitle:    { fontFamily: Fonts.bold, fontSize: FontSizes.md, color: Colors.white },
-  // Questions
-  questionsWrap:   { flex: 1, padding: 20 },
-  botBubble:       { flexDirection: 'row', gap: 10, marginBottom: 20 },
-  botAvatar:       { width: 32, height: 32, borderRadius: 16 },
-  bubbleContent:   { flex: 1, backgroundColor: Colors.lightGray, borderRadius: 18, borderTopLeftRadius: 4, padding: 14 },
-  qBtnGroup:       { gap: 10 },
-  qBtn:            { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Colors.white, borderRadius: 14, padding: 16, borderWidth: 1.5, borderColor: Colors.border },
-  qBtnText:        { fontFamily: Fonts.medium, fontSize: 14, color: Colors.black, flex: 1 },
-  qPageHint:       { fontFamily: Fonts.regular, fontSize: 12, color: Colors.gray, textAlign: 'center', marginTop: 16 },
-  qTypePref:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 20 },
-  qTypeText:       { fontFamily: Fonts.medium, fontSize: 14, color: Colors.gray },
-  // Connecting
-  connectWrap:     { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  connectText:     { fontFamily: Fonts.bold, fontSize: FontSizes.lg, color: Colors.black },
-  connectSub:      { fontFamily: Fonts.regular, fontSize: 14, color: Colors.gray },
-  agentPreview:    { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: Colors.lightGray, borderRadius: 16, padding: 14, marginTop: 16 },
-  agentPreviewImg: { width: 48, height: 48, borderRadius: 24 },
-  agentPreviewName: { fontFamily: Fonts.bold, fontSize: 15, color: Colors.black },
-  agentPreviewRole: { fontFamily: Fonts.regular, fontSize: 12, color: Colors.gray, marginTop: 2 },
-  // Chat
-  msgList:    { padding: 16, gap: 10 },
-  msgRow:     { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  msgRowRight: { flexDirection: 'row-reverse' },
-  bubble:     { maxWidth: '75%', borderRadius: 18, padding: 14 },
-  bubbleAgent: { backgroundColor: Colors.lightGray, borderBottomLeftRadius: 4 },
-  bubbleUser:  { backgroundColor: Colors.primary, borderBottomRightRadius: 4 },
-  bubbleText:  { fontFamily: Fonts.regular, fontSize: 14, color: Colors.black, lineHeight: 21 },
-  bubbleTextUser: { color: Colors.white },
-  voucherBubble: { alignItems: 'center', gap: 6 },
-  voucherCode:  { fontFamily: Fonts.bold, fontSize: 20, color: Colors.primary, letterSpacing: 1.5 },
-  voucherDisc:  { fontFamily: Fonts.regular, fontSize: 13, color: Colors.gray },
-  copyBtn:      { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primaryLight, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 12, marginTop: 4 },
-  copyText:     { fontFamily: Fonts.semibold, fontSize: 13, color: Colors.primary },
-  typingBubble: { flexDirection: 'row', gap: 5, paddingHorizontal: 16, paddingVertical: 14 },
-  typingDot:    { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.mediumGray },
-  inputBar:     { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 16, paddingVertical: 12, paddingBottom: 24, borderTopWidth: 1, borderTopColor: Colors.border },
-  attachBtn:    { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
-  chatInput:    { flex: 1, backgroundColor: Colors.lightGray, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, fontFamily: Fonts.regular, fontSize: 15, color: Colors.black, maxHeight: 100 },
-  sendBtn:      { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.primary, justifyContent: 'center', alignItems: 'center' },
-  // Rating
-  ratingWrap:       { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
-  ratingTitle:      { fontFamily: Fonts.bold, fontSize: FontSizes.xxl, color: Colors.black, textAlign: 'center', marginTop: 16, marginBottom: 10 },
-  ratingSub:        { fontFamily: Fonts.regular, fontSize: 15, color: Colors.gray, textAlign: 'center', marginBottom: 28 },
-  ratingStars:      { flexDirection: 'row', gap: 10, marginBottom: 12 },
-  ratingLabel:      { fontFamily: Fonts.semibold, fontSize: 16, color: '#FFB800', marginBottom: 28 },
-  ratedWrap:        { alignItems: 'center', gap: 12 },
-  ratedText:        { fontFamily: Fonts.semibold, fontSize: 16, color: Colors.success },
-  closeBtn:         { backgroundColor: Colors.primary, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 28, marginTop: 8 },
-  closeBtnText:     { fontFamily: Fonts.bold, fontSize: 15, color: Colors.white },
-  submitRatingBtn:  { width: '100%', backgroundColor: Colors.primary, height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center' },
-  submitRatingText: { fontFamily: Fonts.bold, fontSize: 16, color: Colors.white },
+  header:          { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Colors.border },
+  backBtn:         { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
+  headerCenter:    { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  botAvatar:       { width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: Colors.success },
+  botName:         { fontFamily: Fonts.bold, fontSize: 15, color: Colors.black },
+  onlineRow:       { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  onlineDot:       { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.success },
+  onlineText:      { fontFamily: Fonts.regular, fontSize: 11, color: Colors.gray },
+  msgList:         { paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
+  msgRow:          { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  msgRowUser:      { justifyContent: 'flex-end' },
+  msgAvatar:       { width: 28, height: 28, borderRadius: 14 },
+  bubble:          { maxWidth: '75%', borderRadius: 18, padding: 12 },
+  bubbleBot:       { backgroundColor: Colors.lightGray, borderBottomLeftRadius: 4 },
+  bubbleUser:      { backgroundColor: Colors.primary, borderBottomRightRadius: 4 },
+  msgText:         { fontFamily: Fonts.regular, fontSize: 14, color: Colors.black, lineHeight: 20 },
+  msgTextUser:     { color: Colors.white },
+  msgImg:          { width: 180, height: 180, borderRadius: 12, resizeMode: 'cover' },
+  voucherBubble:   { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Colors.white, borderRadius: 12, padding: 10, marginTop: 8, borderWidth: 1.5, borderColor: Colors.primary },
+  voucherCode:     { fontFamily: Fonts.bold, fontSize: 14, color: Colors.primary, flex: 1, letterSpacing: 1 },
+  copyVoucherBtn:  { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Colors.primaryLight, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
+  copyVoucherText: { fontFamily: Fonts.bold, fontSize: 11, color: Colors.primary },
+  ratingCard:      { alignItems: 'center', padding: 20, margin: 16, backgroundColor: Colors.lightGray, borderRadius: 20 },
+  ratingTitle:     { fontFamily: Fonts.semibold, fontSize: 15, color: Colors.black, marginBottom: 12 },
+  starsRow:        { flexDirection: 'row', gap: 8 },
+  ratedCard:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 16, backgroundColor: Colors.success + '18', margin: 16, borderRadius: 16 },
+  ratedText:       { fontFamily: Fonts.bold, fontSize: 15, color: Colors.success },
+  quickArea:       { paddingVertical: 10, borderTopWidth: 1, borderTopColor: Colors.border },
+  quickChip:       { backgroundColor: Colors.primaryLight, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1.5, borderColor: Colors.primary },
+  quickText:       { fontFamily: Fonts.medium, fontSize: 12, color: Colors.primary },
+  inputBar:        { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 12, paddingVertical: 10, paddingBottom: 28, gap: 8, borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.white },
+  attachBtn:       { width: 42, height: 42, borderRadius: 21, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
+  inputBox:        { flex: 1, backgroundColor: Colors.lightGray, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, minHeight: 42, maxHeight: 120 },
+  input:           { fontFamily: Fonts.regular, fontSize: 14, color: Colors.black },
+  sendBtn:         { width: 42, height: 42, borderRadius: 21, backgroundColor: Colors.primary, justifyContent: 'center', alignItems: 'center' },
+  sendBtnOff:      { backgroundColor: Colors.mediumGray },
 });

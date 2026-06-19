@@ -1,185 +1,234 @@
 import { Icon } from '@/components/ui/Icon';
+import { useToast } from '@/components/ui/Toast';
 import { Colors } from '@/constants/Colors';
-import { IMAGES } from '@/constants/Images';
 import { Fonts, FontSizes } from '@/constants/Typography';
+import { hapticLight } from '@/utils/actions';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const BADGES = [
-  { id: '1', icon: 'shopping',           family: 'mci',  label: 'First Purchase',  unlocked: true  },
-  { id: '2', icon: 'star',               family: 'fa5',  label: 'Top Reviewer',    unlocked: true  },
-  { id: '3', icon: 'trophy-variant',     family: 'mci',  label: 'Gold Member',     unlocked: true  },
-  { id: '4', icon: 'rocket-launch',      family: 'mci',  label: 'Trendsetter',     unlocked: false },
-  { id: '5', icon: 'heart-multiple',     family: 'mci',  label: 'Wishlist Pro',    unlocked: false },
-  { id: '6', icon: 'crown',             family: 'mci',  label: 'VIP Member',      unlocked: false },
+const HISTORY = [
+  { id: '1', label: 'Commande #SH64466', pts: '+150', date: 'Aujourd\'hui', positive: true,  route: '/order-status' },
+  { id: '2', label: 'Commande #SH64200', pts: '+200', date: 'Il y a 3 j',  positive: true,  route: '/order-status' },
+  { id: '3', label: 'Voucher LOYAL10 utilisé', pts: '-50', date: 'Il y a 5 j',  positive: false, route: '/my-vouchers' },
+  { id: '4', label: 'Commande #SH63981', pts: '+175', date: 'Il y a 2 sem', positive: true,  route: '/order-status' },
+  { id: '5', label: 'Bonus inscription',     pts: '+100', date: 'Il y a 1 mois', positive: true, route: '/(tabs)/profile' },
 ];
 
-const HISTORY = [
-  { id: '1', pts: +150, label: 'Order #SH48291',    date: 'Jun 14', icon: 'bag-handle-outline', color: Colors.success },
-  { id: '2', pts: +50,  label: 'Write a Review',     date: 'Jun 12', icon: 'star-outline',        color: '#FFB800' },
-  { id: '3', pts: -100, label: 'Voucher redeemed',   date: 'Jun 10', icon: 'ticket-percent-outline', color: Colors.danger },
-  { id: '4', pts: +200, label: 'Order #SH47103',    date: 'Jun 8',  icon: 'bag-handle-outline', color: Colors.success },
+const BADGES = [
+  { id: '1', icon: '🛍️', label: 'First Buy',     sub: '1ère commande',      unlocked: true  },
+  { id: '2', icon: '⭐', label: 'Reviewer',      sub: '5 avis laissés',     unlocked: true  },
+  { id: '3', icon: '💎', label: 'Gold Member',   sub: '1000 pts cumulés',   unlocked: true  },
+  { id: '4', icon: '🔥', label: 'Super Shopper', sub: '10 commandes',       unlocked: false },
+  { id: '5', icon: '🚀', label: 'Platinum',      sub: '2000 pts cumulés',   unlocked: false },
+  { id: '6', icon: '👑', label: 'VIP',           sub: '5000 pts cumulés',   unlocked: false },
 ];
+
+const LEVELS = [
+  { name: 'Silver',   min: 0,    max: 500,  color: '#C0C0C0' },
+  { name: 'Gold',     min: 500,  max: 2000, color: '#FFB800' },
+  { name: 'Platinum', min: 2000, max: 5000, color: '#6B8EFF' },
+  { name: 'Diamond',  min: 5000, max: 9999, color: '#00C7BE' },
+];
+
+const USER_PTS = 1850;
+const currentLevel = LEVELS.find((l) => USER_PTS >= l.min && USER_PTS < l.max)!;
+const progress = (USER_PTS - currentLevel.min) / (currentLevel.max - currentLevel.min);
 
 export default function RewardsScreen() {
+  const toast = useToast();
+  const [tab, setTab] = useState<'points' | 'badges'>('points');
   const [showReminder, setShowReminder] = useState(true);
-  const POINTS = 1850;
-  const NEXT   = 2000;
-  const LEVEL  = 'Gold';
-  const progress = POINTS / NEXT;
 
   return (
     <SafeAreaView style={styles.safe}>
-      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Icon name="arrow-back" size={22} color={Colors.black} />
         </TouchableOpacity>
-        <Text style={styles.title}>My Rewards</Text>
-        <TouchableOpacity onPress={() => router.push('/my-vouchers')}>
-          <Icon family="mci" name="ticket-percent-outline" size={24} color={Colors.primary} />
+        <Text style={styles.title}>Mes Récompenses</Text>
+        {/* ✅ Voir vouchers actif */}
+        <TouchableOpacity style={styles.voucherBtn} onPress={() => { hapticLight(); router.push('/my-vouchers'); }}>
+          <Icon family="mci" name="ticket-percent-outline" size={22} color={Colors.primary} />
         </TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* ── Écran 85 : Voucher Reminder ── */}
+        {/* Hero Points */}
+        <LinearGradient colors={['#FFB800', '#FF9500']} style={styles.hero}>
+          <View style={styles.heroTop}>
+            <View>
+              <Text style={styles.heroLabel}>Tes points</Text>
+              <Text style={styles.heroPoints}>{USER_PTS.toLocaleString()}</Text>
+              <View style={styles.levelBadge}>
+                <Icon family="mci" name="crown" size={14} color="#FFB800" />
+                <Text style={styles.levelBadgeText}>{currentLevel.name} Member</Text>
+              </View>
+            </View>
+            <View style={styles.heroRight}>
+              <Text style={styles.crownEmoji}>👑</Text>
+              <Text style={styles.heroSub}>
+                {currentLevel.max - USER_PTS} pts → {LEVELS[LEVELS.indexOf(currentLevel) + 1]?.name ?? 'MAX'}
+              </Text>
+            </View>
+          </View>
+          {/* Barre progression */}
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${progress * 100}%` as any }]} />
+          </View>
+          <View style={styles.progressLabels}>
+            <Text style={styles.progressLabel}>{currentLevel.min} pts</Text>
+            <Text style={styles.progressLabel}>{currentLevel.max} pts</Text>
+          </View>
+        </LinearGradient>
+
+        {/* Reminder voucher */}
         {showReminder && (
           <View style={styles.reminder}>
-            <Icon family="mci" name="alarm" size={22} color="#FF9500" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.reminderText}>Voucher expiring soon!</Text>
-              <Text style={styles.reminderSub}>SUMMER20 expires in 3 days</Text>
-            </View>
-            <TouchableOpacity style={styles.useNowBtn} onPress={() => router.push('/my-vouchers')}>
-              <Text style={styles.useNowText}>Use Now</Text>
+            <Icon family="mci" name="ticket-percent-outline" size={18} color={Colors.primary} />
+            <Text style={styles.reminderText}>Tu as 3 vouchers disponibles !</Text>
+            <TouchableOpacity onPress={() => { hapticLight(); router.push('/my-vouchers'); }}>
+              <Text style={styles.reminderCta}>Voir →</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setShowReminder(false)}>
-              <Icon family="ion" name="close" size={18} color={Colors.gray} />
+              <Icon family="ion" name="close" size={16} color={Colors.gray} />
             </TouchableOpacity>
           </View>
         )}
 
-        {/* ── Écran 81 : Points Card ── */}
-        <LinearGradient colors={['#1A3FCC', Colors.primary, '#6B8EFF']} style={styles.pointsCard}>
-          <View style={styles.levelRow}>
-            <View style={styles.levelBadge}>
-              <Icon family="mci" name="crown" size={16} color="#FFB800" />
-              <Text style={styles.levelText}>{LEVEL} Member</Text>
-            </View>
-            <Image source={{ uri: IMAGES.avatar }} style={styles.pointsAvatar} />
-          </View>
-          <Text style={styles.pointsNum}>{POINTS.toLocaleString()}</Text>
-          <Text style={styles.pointsLabel}>Reward Points</Text>
-          <View style={styles.progressWrap}>
-            <View style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${progress * 100}%` as any }]} />
-            </View>
-            <Text style={styles.progressText}>{NEXT - POINTS} pts to Platinum</Text>
-          </View>
-        </LinearGradient>
-
-        {/* ── Écran 84 : Progress Details ── */}
-        <View style={styles.statsGrid}>
-          {[
-            { icon: 'shopping-outline', family: 'mci', label: 'Orders',   val: '12' },
-            { icon: 'star-outline',     family: 'ion', label: 'Reviews',  val: '8'  },
-            { icon: 'gift-outline',     family: 'mci', label: 'Vouchers', val: '3'  },
-            { icon: 'account-heart',    family: 'mci', label: 'Referrals',val: '2'  },
-          ].map((s) => (
-            <View key={s.label} style={styles.statBox}>
-              <Icon family={s.family as any} name={s.icon} size={22} color={Colors.primary} />
-              <Text style={styles.statVal}>{s.val}</Text>
-              <Text style={styles.statLabel}>{s.label}</Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Badges */}
-        <Text style={styles.sectionTitle}>Achievements</Text>
-        <View style={styles.badgesGrid}>
-          {BADGES.map((b) => (
-            <View key={b.id} style={[styles.badge, !b.unlocked && styles.badgeLocked]}>
-              <View style={[styles.badgeIcon, !b.unlocked && styles.badgeIconLocked]}>
-                <Icon family={b.family as any} name={b.icon} size={24}
-                  color={b.unlocked ? Colors.primary : Colors.mediumGray} />
-              </View>
-              <Text style={[styles.badgeLabel, !b.unlocked && { color: Colors.mediumGray }]}>
-                {b.label}
+        {/* Tabs */}
+        <View style={styles.tabs}>
+          {(['points', 'badges'] as const).map((t) => (
+            <TouchableOpacity
+              key={t}
+              style={[styles.tab, tab === t && styles.tabOn]}
+              onPress={() => { hapticLight(); setTab(t); }}
+            >
+              <Text style={[styles.tabText, tab === t && styles.tabTextOn]}>
+                {t === 'points' ? '💰 Points' : '🏆 Badges'}
               </Text>
-              {!b.unlocked && (
-                <Icon family="ion" name="lock-closed" size={12} color={Colors.mediumGray} />
-              )}
-            </View>
+            </TouchableOpacity>
           ))}
         </View>
 
-        {/* Points History */}
-        <Text style={styles.sectionTitle}>Points History</Text>
-        {HISTORY.map((h) => (
-          <View key={h.id} style={styles.historyRow}>
-            <View style={[styles.historyIcon, { backgroundColor: h.color + '1A' }]}>
-              <Icon family="ion" name={h.icon as any} size={18} color={h.color} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.historyLabel}>{h.label}</Text>
-              <Text style={styles.historyDate}>{h.date}</Text>
-            </View>
-            <Text style={[styles.historyPts, { color: h.pts > 0 ? Colors.success : Colors.danger }]}>
-              {h.pts > 0 ? '+' : ''}{h.pts} pts
-            </Text>
+        {tab === 'points' ? (
+          <View>
+            <Text style={styles.sectionTitle}>Historique des points</Text>
+            {/* ✅ History rows — chaque row navigue */}
+            {HISTORY.map((h) => (
+              <TouchableOpacity
+                key={h.id}
+                style={styles.histRow}
+                onPress={() => { hapticLight(); router.push(h.route as any); }}
+              >
+                <View style={[styles.histIcon, { backgroundColor: h.positive ? Colors.success + '18' : Colors.danger + '18' }]}>
+                  <Icon
+                    family="ion"
+                    name={h.positive ? 'arrow-up-circle-outline' : 'arrow-down-circle-outline'}
+                    size={20}
+                    color={h.positive ? Colors.success : Colors.danger}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.histLabel}>{h.label}</Text>
+                  <Text style={styles.histDate}>{h.date}</Text>
+                </View>
+                <Text style={[styles.histPts, { color: h.positive ? Colors.success : Colors.danger }]}>
+                  {h.pts} pts
+                </Text>
+                <Icon family="ion" name="chevron-forward" size={14} color={Colors.mediumGray} />
+              </TouchableOpacity>
+            ))}
           </View>
-        ))}
-        <View style={{ height: 32 }} />
+        ) : (
+          <View>
+            <Text style={styles.sectionTitle}>Mes Badges</Text>
+            <View style={styles.badgesGrid}>
+              {/* ✅ Badges — chaque badge montre ses infos */}
+              {BADGES.map((b) => (
+                <TouchableOpacity
+                  key={b.id}
+                  style={[styles.badgeCard, !b.unlocked && styles.badgeCardLocked]}
+                  onPress={() => {
+                    hapticLight();
+                    if (b.unlocked) {
+                      toast.success(`Badge "${b.label}" 🏆`, b.sub);
+                    } else {
+                      toast.info(`Badge "${b.label}" 🔒`, `Condition : ${b.sub}`);
+                    }
+                  }}
+                >
+                  <Text style={[styles.badgeIcon, !b.unlocked && { opacity: 0.3 }]}>{b.icon}</Text>
+                  <Text style={[styles.badgeLabel, !b.unlocked && styles.badgeLabelLocked]}>{b.label}</Text>
+                  <Text style={styles.badgeSub}>{b.sub}</Text>
+                  {b.unlocked ? (
+                    <View style={styles.unlockedBadge}>
+                      <Icon family="ion" name="checkmark" size={10} color={Colors.white} />
+                    </View>
+                  ) : (
+                    <View style={styles.lockedBadge}>
+                      <Icon family="ion" name="lock-closed" size={12} color={Colors.mediumGray} />
+                    </View>
+                  )}
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
+        <View style={{ height: 40 }} />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe:          { flex: 1, backgroundColor: Colors.white },
-  header:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12 },
-  backBtn:       { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
-  title:         { fontFamily: Fonts.bold, fontSize: FontSizes.lg, color: Colors.black },
-  reminder:      { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, backgroundColor: '#FFF8EC', borderRadius: 14, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: '#FFD580' },
-  reminderText:  { fontFamily: Fonts.semibold, fontSize: 14, color: Colors.black },
-  reminderSub:   { fontFamily: Fonts.regular, fontSize: 12, color: Colors.gray },
-  useNowBtn:     { backgroundColor: '#FF9500', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
-  useNowText:    { fontFamily: Fonts.bold, fontSize: 12, color: Colors.white },
-  pointsCard:    { marginHorizontal: 20, borderRadius: 24, padding: 24, marginBottom: 16 },
-  levelRow:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  levelBadge:    { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
-  levelText:     { fontFamily: Fonts.bold, fontSize: 13, color: Colors.white },
-  pointsAvatar:  { width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: Colors.white },
-  pointsNum:     { fontFamily: Fonts.bold, fontSize: 52, color: Colors.white, lineHeight: 58 },
-  pointsLabel:   { fontFamily: Fonts.regular, fontSize: 14, color: 'rgba(255,255,255,0.8)', marginBottom: 16 },
-  progressWrap:  { gap: 6 },
-  progressTrack: { height: 6, backgroundColor: 'rgba(255,255,255,0.3)', borderRadius: 3, overflow: 'hidden' },
-  progressFill:  { height: '100%', backgroundColor: Colors.white, borderRadius: 3 },
-  progressText:  { fontFamily: Fonts.regular, fontSize: 12, color: 'rgba(255,255,255,0.75)' },
-  statsGrid:     { flexDirection: 'row', paddingHorizontal: 20, gap: 10, marginBottom: 20 },
-  statBox:       { flex: 1, backgroundColor: Colors.lightGray, borderRadius: 16, alignItems: 'center', paddingVertical: 14, gap: 4 },
-  statVal:       { fontFamily: Fonts.bold, fontSize: 20, color: Colors.black },
-  statLabel:     { fontFamily: Fonts.regular, fontSize: 11, color: Colors.gray },
-  sectionTitle:  { fontFamily: Fonts.bold, fontSize: FontSizes.md, color: Colors.black, paddingHorizontal: 20, marginBottom: 12 },
-  badgesGrid:    { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, gap: 10, marginBottom: 20 },
-  badge:         { width: '30%', alignItems: 'center', gap: 6, padding: 12, backgroundColor: Colors.lightGray, borderRadius: 16 },
-  badgeLocked:   { opacity: 0.55 },
-  badgeIcon:     { width: 48, height: 48, borderRadius: 24, backgroundColor: Colors.primaryLight, justifyContent: 'center', alignItems: 'center' },
-  badgeIconLocked: { backgroundColor: Colors.border },
-  badgeLabel:    { fontFamily: Fonts.medium, fontSize: 11, color: Colors.black, textAlign: 'center' },
-  historyRow:    { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, marginBottom: 14 },
-  historyIcon:   { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
-  historyLabel:  { fontFamily: Fonts.semibold, fontSize: 14, color: Colors.black },
-  historyDate:   { fontFamily: Fonts.regular, fontSize: 12, color: Colors.gray, marginTop: 2 },
-  historyPts:    { fontFamily: Fonts.bold, fontSize: 15 },
+  safe:            { flex: 1, backgroundColor: Colors.white },
+  header:          { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12 },
+  backBtn:         { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
+  title:           { fontFamily: Fonts.bold, fontSize: FontSizes.lg, color: Colors.black },
+  voucherBtn:      { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primaryLight, justifyContent: 'center', alignItems: 'center' },
+  hero:            { marginHorizontal: 20, borderRadius: 24, padding: 22, marginBottom: 14 },
+  heroTop:         { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 18 },
+  heroLabel:       { fontFamily: Fonts.regular, fontSize: 13, color: 'rgba(255,255,255,0.85)', marginBottom: 4 },
+  heroPoints:      { fontFamily: Fonts.bold, fontSize: 44, color: Colors.white, lineHeight: 50 },
+  levelBadge:      { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.25)', alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, marginTop: 8 },
+  levelBadgeText:  { fontFamily: Fonts.bold, fontSize: 12, color: Colors.white },
+  heroRight:       { alignItems: 'center' },
+  crownEmoji:      { fontSize: 44 },
+  heroSub:         { fontFamily: Fonts.regular, fontSize: 11, color: 'rgba(255,255,255,0.8)', marginTop: 4, textAlign: 'center' },
+  progressTrack:   { height: 8, backgroundColor: 'rgba(255,255,255,0.3)', borderRadius: 4, overflow: 'hidden' },
+  progressFill:    { height: '100%', backgroundColor: Colors.white, borderRadius: 4 },
+  progressLabels:  { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
+  progressLabel:   { fontFamily: Fonts.regular, fontSize: 11, color: 'rgba(255,255,255,0.75)' },
+  reminder:        { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, backgroundColor: Colors.primaryLight, borderRadius: 14, padding: 12, marginBottom: 8 },
+  reminderText:    { flex: 1, fontFamily: Fonts.medium, fontSize: 13, color: Colors.primary },
+  reminderCta:     { fontFamily: Fonts.bold, fontSize: 13, color: Colors.primary },
+  tabs:            { flexDirection: 'row', marginHorizontal: 20, borderRadius: 14, backgroundColor: Colors.lightGray, padding: 4, marginBottom: 16 },
+  tab:             { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 12 },
+  tabOn:           { backgroundColor: Colors.white, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 4, elevation: 2 },
+  tabText:         { fontFamily: Fonts.medium, fontSize: 14, color: Colors.gray },
+  tabTextOn:       { color: Colors.primary, fontFamily: Fonts.bold },
+  sectionTitle:    { fontFamily: Fonts.bold, fontSize: FontSizes.md, color: Colors.black, paddingHorizontal: 20, marginBottom: 12 },
+  histRow:         { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: Colors.lightGray },
+  histIcon:        { width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' },
+  histLabel:       { fontFamily: Fonts.semibold, fontSize: 14, color: Colors.black },
+  histDate:        { fontFamily: Fonts.regular, fontSize: 12, color: Colors.gray, marginTop: 2 },
+  histPts:         { fontFamily: Fonts.bold, fontSize: 15 },
+  badgesGrid:      { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, gap: 12 },
+  badgeCard:       { width: '30%', alignItems: 'center', backgroundColor: Colors.lightGray, borderRadius: 18, padding: 16, position: 'relative' },
+  badgeCardLocked: { opacity: 0.6 },
+  badgeIcon:       { fontSize: 36, marginBottom: 8 },
+  badgeLabel:      { fontFamily: Fonts.bold, fontSize: 12, color: Colors.black, textAlign: 'center' },
+  badgeLabelLocked:{ color: Colors.gray },
+  badgeSub:        { fontFamily: Fonts.regular, fontSize: 10, color: Colors.gray, textAlign: 'center', marginTop: 3 },
+  unlockedBadge:   { position: 'absolute', top: 8, right: 8, width: 18, height: 18, borderRadius: 9, backgroundColor: Colors.success, justifyContent: 'center', alignItems: 'center' },
+  lockedBadge:     { position: 'absolute', top: 8, right: 8, width: 18, height: 18, borderRadius: 9, backgroundColor: Colors.border, justifyContent: 'center', alignItems: 'center' },
 });

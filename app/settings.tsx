@@ -1,61 +1,93 @@
-import { Icon } from '@/components/ui/Icon';
-import { Colors } from '@/constants/Colors';
-import { IMAGES } from '@/constants/Images';
-import { Fonts, FontSizes } from '@/constants/Typography';
-import { useAuth } from '@/store/AuthContext';
-import { router } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import {
-    Image,
-    ScrollView,
-    StyleSheet,
-    Switch,
-    Text,
-    TouchableOpacity,
-    View,
+  View, Text, StyleSheet, ScrollView, Image,
+  TouchableOpacity, Switch,
 } from 'react-native';
+import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-type SettingItem = {
-  icon: string; family?: string; label: string;
-  value?: string; onPress?: () => void;
-  isSwitch?: boolean; switchVal?: boolean;
-  onToggle?: (v: boolean) => void; danger?: boolean;
-};
-
-function SettingRow({ icon, family = 'ion', label, value, onPress, isSwitch, switchVal, onToggle, danger }: SettingItem) {
-  return (
-    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={onPress ? 0.7 : 1}>
-      <View style={[styles.rowIcon, danger && styles.rowIconDanger]}>
-        <Icon family={family as any} name={icon} size={19}
-          color={danger ? Colors.danger : Colors.primary} />
-      </View>
-      <Text style={[styles.rowLabel, danger && { color: Colors.danger }]}>{label}</Text>
-      {isSwitch
-        ? <Switch value={switchVal} onValueChange={onToggle}
-            trackColor={{ true: Colors.primary }} thumbColor={Colors.white} />
-        : <>
-            {value && <Text style={styles.rowValue}>{value}</Text>}
-            {!danger && <Icon family="ion" name="chevron-forward" size={16} color={Colors.mediumGray} />}
-          </>
-      }
-    </TouchableOpacity>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      <View style={styles.sectionCard}>{children}</View>
-    </View>
-  );
-}
+import { Icon }     from '@/components/ui/Icon';
+import { useAuth }  from '@/store/AuthContext';
+import { useToast } from '@/components/ui/Toast';
+import { hapticLight, openURL, rateApp, shareApp } from '@/utils/actions';
+import { Colors } from '@/constants/Colors';
+import { Fonts, FontSizes } from '@/constants/Typography';
+import { IMAGES } from '@/constants/Images';
 
 export default function SettingsScreen() {
   const { user, logout } = useAuth();
-  const [notifs, setNotifs] = React.useState(true);
-  const [darkMode, setDarkMode] = React.useState(false);
+  const toast = useToast();
+  const [notifs,    setNotifs]    = useState(true);
+  const [darkMode,  setDarkMode]  = useState(false);
+  const [orderNotif, setOrderNotif] = useState(true);
+  const [promoNotif, setPromoNotif] = useState(true);
+
+  const SECTIONS = [
+    {
+      title: 'Mon compte',
+      items: [
+        { icon: 'person-outline',         family: 'ion', label: 'Modifier le profil',    sub: 'Nom, email, téléphone',       onPress: () => router.push('/settings-profile'),   },
+        { icon: 'credit-card-outline',    family: 'mci', label: 'Mes cartes',            sub: 'Gérer mes moyens de paiement', onPress: () => router.push('/settings-cards'),     },
+        { icon: 'map-marker-outline',     family: 'mci', label: 'Mes adresses',          sub: 'Adresses de livraison',        onPress: () => router.push('/manage-addresses'),   },
+        { icon: 'bank-transfer',          family: 'mci', label: 'Historique paiements',  sub: 'Toutes mes transactions',      onPress: () => router.push('/payment-history'),    },
+      ],
+    },
+    {
+      title: 'Notifications',
+      items: [
+        {
+          icon: 'notifications-outline', family: 'ion', label: 'Notifications push', sub: 'Activer/désactiver',
+          toggle: true, value: notifs,
+          onToggle: (v: boolean) => {
+            setNotifs(v);
+            toast.info(v ? 'Notifications activées' : 'Notifications désactivées');
+          },
+        },
+        {
+          icon: 'cube-outline', family: 'ion', label: 'Notifications commandes', sub: 'Livraison, annulation...',
+          toggle: true, value: orderNotif,
+          onToggle: (v: boolean) => setOrderNotif(v),
+        },
+        {
+          icon: 'pricetag-outline', family: 'ion', label: 'Offres promotionnelles', sub: 'Flash sales, vouchers...',
+          toggle: true, value: promoNotif,
+          onToggle: (v: boolean) => setPromoNotif(v),
+        },
+      ],
+    },
+    {
+      title: 'Préférences',
+      items: [
+        {
+          icon: 'moon-outline', family: 'ion', label: 'Mode sombre', sub: 'Thème sombre',
+          toggle: true, value: darkMode,
+          onToggle: (v: boolean) => {
+            setDarkMode(v);
+            toast.info(v ? 'Mode sombre activé' : 'Mode clair activé', 'Fonctionnalité bientôt disponible');
+          },
+        },
+        { icon: 'earth-outline',   family: 'mci', label: 'Langue',  sub: 'Français',  onPress: () => { hapticLight(); router.push({ pathname: '/choose-options', params: { type: 'language' } }); } },
+        { icon: 'cash-multiple',   family: 'mci', label: 'Devise',  sub: 'USD ($)',    onPress: () => { hapticLight(); router.push({ pathname: '/choose-options', params: { type: 'currency' } }); } },
+      ],
+    },
+    {
+      title: 'Support & Légal',
+      items: [
+        // ✅ Tous les handlers actifs
+        { icon: 'lock-closed-outline', family: 'ion', label: 'Confidentialité',   sub: 'Politique de confidentialité', onPress: () => openURL('https://shoppe.app/privacy') },
+        { icon: 'help-circle-outline', family: 'ion', label: 'Centre d\'aide',    sub: 'FAQ et support',               onPress: () => router.push('/about')                     },
+        { icon: 'document-text-outline', family: 'ion', label: 'CGU',            sub: 'Conditions d\'utilisation',    onPress: () => openURL('https://shoppe.app/terms')       },
+        { icon: 'star-outline',        family: 'ion', label: 'Noter l\'app',      sub: 'Donne-nous ton avis !',        onPress: () => rateApp()                                 },
+        { icon: 'share-social-outline', family: 'ion', label: 'Partager Shoppe', sub: 'Inviter des amis',             onPress: () => shareApp()                                },
+        { icon: 'information-circle-outline', family: 'ion', label: 'À propos', sub: 'Version 1.0.0',                onPress: () => router.push('/about')                     },
+      ],
+    },
+    {
+      title: 'Compte',
+      items: [
+        { icon: 'trash-outline', family: 'ion', label: 'Supprimer le compte', sub: 'Action irréversible', onPress: () => { hapticLight(); router.push('/delete-account'); }, danger: true },
+      ],
+    },
+  ];
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -63,66 +95,84 @@ export default function SettingsScreen() {
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Icon name="arrow-back" size={22} color={Colors.black} />
         </TouchableOpacity>
-        <Text style={styles.title}>Settings</Text>
+        <Text style={styles.title}>Paramètres</Text>
         <View style={{ width: 40 }} />
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Profile card */}
+        {/* Carte profil */}
         <TouchableOpacity
           style={styles.profileCard}
-          onPress={() => router.push('/settings-profile')}
+          onPress={() => { hapticLight(); router.push('/settings-profile'); }}
         >
-          <Image source={{ uri: user?.avatar ?? IMAGES.avatar }} style={styles.profileAvatar} />
+          <Image source={{ uri: user?.avatar ?? IMAGES.avatar }} style={styles.avatar} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.profileName}>{user?.firstName ?? 'User'}</Text>
-            <Text style={styles.profileEmail}>{user?.email ?? ''}</Text>
-            <Text style={styles.profilePlan}>🏆 Gold Member</Text>
+            <Text style={styles.profileName}>{user?.firstName ?? 'Utilisateur'}</Text>
+            <Text style={styles.profileEmail}>{user?.email ?? 'mon@email.com'}</Text>
+            <View style={styles.goldBadge}>
+              <Icon family="mci" name="crown" size={12} color="#FFB800" />
+              <Text style={styles.goldText}>Gold Member · 1850 pts</Text>
+            </View>
           </View>
           <Icon family="ion" name="chevron-forward" size={20} color={Colors.gray} />
         </TouchableOpacity>
 
-        {/* Account */}
-        <Section title="Account">
-          <SettingRow icon="person-circle-outline"        label="Edit Profile"          onPress={() => router.push('/settings-profile')} />
-          <SettingRow icon="lock-closed-outline"          label="Change Password"        onPress={() => router.push('/(auth)/new-password')} />
-          <SettingRow icon="notifications-outline"        label="Notifications"          isSwitch switchVal={notifs} onToggle={setNotifs} />
-          <SettingRow icon="shield-checkmark-outline"    label="Privacy & Security"      onPress={() => {}} />
-        </Section>
+        {/* Sections */}
+        {SECTIONS.map((section, si) => (
+          <View key={si} style={styles.section}>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <View style={styles.sectionCard}>
+              {section.items.map((item: any, ii) => (
+                <TouchableOpacity
+                  key={ii}
+                  style={[styles.row, ii < section.items.length - 1 && styles.rowBorder]}
+                  onPress={item.toggle ? undefined : item.onPress}
+                  activeOpacity={item.toggle ? 1 : 0.7}
+                >
+                  <View style={[styles.rowIcon, { backgroundColor: item.danger ? '#FFF0F0' : Colors.primaryLight }]}>
+                    <Icon
+                      family={item.family}
+                      name={item.icon}
+                      size={18}
+                      color={item.danger ? Colors.danger : Colors.primary}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowLabel, item.danger && { color: Colors.danger }]}>
+                      {item.label}
+                    </Text>
+                    {item.sub && <Text style={styles.rowSub}>{item.sub}</Text>}
+                  </View>
+                  {item.toggle ? (
+                    <Switch
+                      value={item.value}
+                      onValueChange={item.onToggle}
+                      trackColor={{ false: Colors.border, true: Colors.primary }}
+                      thumbColor={Colors.white}
+                    />
+                  ) : (
+                    <Icon family="ion" name="chevron-forward" size={16} color={Colors.mediumGray} />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        ))}
 
-        {/* Shopping */}
-        <Section title="Shopping">
-          <SettingRow icon="card-outline"   family="ion"  label="Payment Methods"  onPress={() => router.push('/payment-history')} />
-          <SettingRow icon="location-outline"             label="Shipping Addresses" onPress={() => router.push('/manage-addresses')} />
-          <SettingRow icon="resize-outline"               label="Size Guide"         onPress={() => router.push('/size-guide')} />
-          <SettingRow icon="trophy-variant" family="mci"  label="Rewards & Points"   onPress={() => router.push('/rewards')} />
-          <SettingRow icon="ticket-percent-outline" family="mci" label="My Vouchers" onPress={() => router.push('/my-vouchers')} />
-        </Section>
+        {/* Déconnexion */}
+        <TouchableOpacity
+          style={styles.logoutBtn}
+          onPress={() => {
+            hapticLight();
+            logout();
+            router.replace('/(auth)');
+          }}
+        >
+          <Icon family="ion" name="log-out-outline" size={20} color={Colors.danger} />
+          <Text style={styles.logoutText}>Se déconnecter</Text>
+        </TouchableOpacity>
 
-        {/* Preferences */}
-        <Section title="Preferences">
-          <SettingRow icon="language-outline" family="mci"  label="Language"  value="English"     onPress={() => router.push({ pathname: '/choose-options', params: { type: 'language' } })} />
-          <SettingRow icon="cash-multiple"    family="mci"  label="Currency"  value="USD ($)"     onPress={() => router.push({ pathname: '/choose-options', params: { type: 'currency' } })} />
-          <SettingRow icon="earth-outline"    family="mci"  label="Country"   value="Cameroon"    onPress={() => router.push({ pathname: '/choose-options', params: { type: 'country'  } })} />
-          <SettingRow icon="moon-outline"                   label="Dark Mode"  isSwitch switchVal={darkMode} onToggle={setDarkMode} />
-        </Section>
-
-        {/* Support */}
-        <Section title="Support">
-          <SettingRow icon="chatbubble-ellipses-outline" label="Live Chat Support"   onPress={() => router.push('/chat')} />
-          <SettingRow icon="help-circle-outline"          label="Help Center"         onPress={() => {}} />
-          <SettingRow icon="document-text-outline"        label="Terms of Service"    onPress={() => {}} />
-          <SettingRow icon="information-circle-outline"  label="About Shoppe"         onPress={() => router.push('/about')} />
-          <SettingRow icon="star-outline"                 label="Rate the App"         onPress={() => {}} />
-        </Section>
-
-        {/* Danger */}
-        <Section title="Account Actions">
-          <SettingRow icon="log-out-outline"  label="Logout"         onPress={logout}                          danger />
-          <SettingRow icon="trash-outline"    label="Delete Account" onPress={() => router.push('/delete-account')} danger />
-        </Section>
-
-        <Text style={styles.version}>Shoppe v1.0.0 · SDK 54</Text>
+        <Text style={styles.version}>Shoppe v1.0.0 · Expo SDK 54</Text>
         <View style={{ height: 40 }} />
       </ScrollView>
     </SafeAreaView>
@@ -130,22 +180,25 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe:           { flex: 1, backgroundColor: '#F5F5F7' },
-  header:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12, backgroundColor: Colors.white },
-  backBtn:        { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
-  title:          { fontFamily: Fonts.bold, fontSize: FontSizes.lg, color: Colors.black },
-  profileCard:    { flexDirection: 'row', alignItems: 'center', gap: 14, margin: 20, backgroundColor: Colors.white, borderRadius: 20, padding: 16, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 12, elevation: 3 },
-  profileAvatar:  { width: 60, height: 60, borderRadius: 30 },
-  profileName:    { fontFamily: Fonts.bold, fontSize: FontSizes.md, color: Colors.black },
-  profileEmail:   { fontFamily: Fonts.regular, fontSize: 13, color: Colors.gray, marginTop: 2 },
-  profilePlan:    { fontFamily: Fonts.medium, fontSize: 12, color: Colors.primary, marginTop: 4 },
-  section:        { marginHorizontal: 20, marginBottom: 16 },
-  sectionTitle:   { fontFamily: Fonts.semibold, fontSize: 13, color: Colors.gray, marginBottom: 8, marginLeft: 4 },
-  sectionCard:    { backgroundColor: Colors.white, borderRadius: 18, overflow: 'hidden' },
-  row:            { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: Colors.lightGray },
-  rowIcon:        { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.primaryLight, justifyContent: 'center', alignItems: 'center' },
-  rowIconDanger:  { backgroundColor: '#FFF0F0' },
-  rowLabel:       { flex: 1, fontFamily: Fonts.medium, fontSize: 15, color: Colors.black },
-  rowValue:       { fontFamily: Fonts.regular, fontSize: 14, color: Colors.gray, marginRight: 6 },
-  version:        { fontFamily: Fonts.regular, fontSize: 12, color: Colors.gray, textAlign: 'center', marginTop: 8 },
+  safe:          { flex: 1, backgroundColor: '#F5F5F7' },
+  header:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12, backgroundColor: Colors.white },
+  backBtn:       { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
+  title:         { fontFamily: Fonts.bold, fontSize: FontSizes.lg, color: Colors.black },
+  profileCard:   { flexDirection: 'row', alignItems: 'center', gap: 14, margin: 16, backgroundColor: Colors.white, borderRadius: 20, padding: 16, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 8, elevation: 2 },
+  avatar:        { width: 64, height: 64, borderRadius: 32, borderWidth: 2.5, borderColor: Colors.primaryLight },
+  profileName:   { fontFamily: Fonts.bold, fontSize: 17, color: Colors.black },
+  profileEmail:  { fontFamily: Fonts.regular, fontSize: 13, color: Colors.gray, marginTop: 2 },
+  goldBadge:     { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
+  goldText:      { fontFamily: Fonts.medium, fontSize: 11, color: '#FF9500' },
+  section:       { marginHorizontal: 16, marginBottom: 8 },
+  sectionTitle:  { fontFamily: Fonts.semibold, fontSize: 12, color: Colors.gray, marginBottom: 6, marginLeft: 4 },
+  sectionCard:   { backgroundColor: Colors.white, borderRadius: 18, overflow: 'hidden' },
+  row:           { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  rowBorder:     { borderBottomWidth: 1, borderBottomColor: Colors.lightGray },
+  rowIcon:       { width: 38, height: 38, borderRadius: 19, justifyContent: 'center', alignItems: 'center' },
+  rowLabel:      { fontFamily: Fonts.semibold, fontSize: 14, color: Colors.black },
+  rowSub:        { fontFamily: Fonts.regular, fontSize: 12, color: Colors.gray, marginTop: 2 },
+  logoutBtn:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginHorizontal: 16, marginTop: 8, marginBottom: 12, backgroundColor: '#FFF0F0', borderRadius: 16, paddingVertical: 16, borderWidth: 1.5, borderColor: Colors.danger + '30' },
+  logoutText:    { fontFamily: Fonts.bold, fontSize: 15, color: Colors.danger },
+  version:       { fontFamily: Fonts.regular, fontSize: 11, color: Colors.mediumGray, textAlign: 'center' },
 });

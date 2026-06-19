@@ -10,10 +10,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 const { width: W } = Dimensions.get('window');
 
 export default function ReadyScreen() {
-  const { markOnboardingDone } = useAuth();
+  // ✅ Bon nom de fonction depuis AuthContext
+  const { setHasSeenOnboarding } = useAuth();
 
-  const handleStart = async () => {
-    await markOnboardingDone();
+  const handleStart = () => {
+    // ✅ Plus de "await markOnboardingDone()" qui n'existe pas
+    setHasSeenOnboarding(true);
     router.replace('/(tabs)');
   };
 

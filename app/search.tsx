@@ -1,60 +1,55 @@
-import { Colors } from '@/constants/Colors';
-import { IMAGES } from '@/constants/Images';
-import { Fonts, FontSizes } from '@/constants/Typography';
-import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  Dimensions,
-  FlatList, Image,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+  View, Text, StyleSheet, TextInput, FlatList, Image,
+  TouchableOpacity, Dimensions,
 } from 'react-native';
+import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
+import { Icon }        from '@/components/ui/Icon';
+import { useWishlist } from '@/store/WishlistContext';
+import { useCart }     from '@/store/CartContext';
+import { useToast }    from '@/components/ui/Toast';
+import { hapticLight, hapticSuccess } from '@/utils/actions';
+import { Colors } from '@/constants/Colors';
+import { Fonts, FontSizes } from '@/constants/Typography';
+import { PRODUCTS, searchProducts, type Product } from '@/constants/Products';
 
-const RECENTS  = ['Summer dress', 'Nike sneakers', 'Leather bag', 'Gold watch'];
-const POP_TAGS = ['🔥 Trending', '💄 Beauty', '👗 Dresses', '👟 Shoes', '👜 Bags', '⌚ Watches'];
+const { width: W } = Dimensions.get('window');
 
-const ALL = [
-  { id: '1', img: IMAGES.product1,  name: 'Sunglasses Pro',   price: '$17.00', cat: 'Accessories' },
-  { id: '2', img: IMAGES.product2,  name: 'Elite Sneakers',   price: '$89.00', cat: 'Shoes' },
-  { id: '3', img: IMAGES.clothing,  name: 'Summer Dress',     price: '$32.00', cat: 'Clothing' },
-  { id: '4', img: IMAGES.bags,      name: 'City Bag',         price: '$55.00', cat: 'Bags' },
-  { id: '5', img: IMAGES.watches,   name: 'Classic Watch',    price: '$199.00', cat: 'Watches' },
-  { id: '6', img: IMAGES.hoodies,   name: 'Cozy Hoodie',      price: '$45.00', cat: 'Clothing' },
-  { id: '7', img: IMAGES.product3,  name: 'Perfume Set',      price: '$21.00', cat: 'Beauty' },
-  { id: '8', img: IMAGES.lingerie,  name: 'Silk Set',         price: '$38.00', cat: 'Lingerie' },
-];
+const RECENTS   = ['Summer dress', 'Nike sneakers', 'Leather bag', 'Gold watch'];
+const POP_TAGS  = ['🔥 Trending', '💄 Beauty', '👗 Dresses', '👟 Shoes', '👜 Bags', '⌚ Watches'];
 
 type Mode = 'empty' | 'results' | 'image_scan' | 'image_found';
 
 export default function SearchScreen() {
-  const [query,    setQuery]    = useState('');
-  const [mode,     setMode]     = useState<Mode>('empty');
-  const [imgUri,   setImgUri]   = useState<string | null>(null);
-  const [scanning, setScanning] = useState(false);
+  const { has, toggle } = useWishlist();
+  const { addItem }     = useCart();
+  const toast           = useToast();
 
-  const results = ALL.filter(
-    (p) => p.name.toLowerCase().includes(query.toLowerCase()) ||
-           p.cat.toLowerCase().includes(query.toLowerCase())
-  );
+  const [query,   setQuery]   = useState('');
+  const [mode,    setMode]    = useState<Mode>('empty');
+  const [imgUri,  setImgUri]  = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [recents, setRecents] = useState(RECENTS);
+
+  const results = query.length > 0 ? searchProducts(query) : PRODUCTS.slice(0, 12);
 
   const handleChange = (t: string) => {
     setQuery(t);
     setMode(t.length > 0 ? 'results' : 'empty');
   };
 
+  const handleSelectRecent = (s: string) => {
+    setQuery(s);
+    setMode('results');
+  };
+
+  const handleRemoveRecent = (s: string) => {
+    setRecents((p) => p.filter((x) => x !== s));
+  };
+
   const handleCamera = async () => {
-      // 1. Demande la permission caméra
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-  if (status !== 'granted') {
-    alert('Permission caméra refusée !');
-    return;
-  }
     const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
     if (!r.canceled) {
       setImgUri(r.assets[0].uri);
@@ -64,18 +59,37 @@ export default function SearchScreen() {
     }
   };
 
+  // ✅ Wishlist sur résultat
+  const handleWishlist = (item: Product) => {
+    hapticLight();
+    const added = toggle(item);
+    added
+      ? toast.success('Ajouté aux favoris ❤️', item.name)
+      : toast.info('Retiré des favoris', item.name);
+  };
+
+  // ✅ Panier depuis résultats
+  const handleAddCart = (item: Product) => {
+    hapticSuccess();
+    addItem({
+      productId: item.id, name: item.name, img: item.images[0],
+      price: item.price, size: item.sizes[0], color: item.colors[0], qty: 1,
+    });
+    toast.success('Ajouté au panier 🛒', item.name);
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
-      {/* ─── Search Bar ─── */}
+      {/* Barre de recherche */}
       <View style={styles.searchRow}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.black} />
+          <Icon name="arrow-back" size={22} color={Colors.black} />
         </TouchableOpacity>
         <View style={styles.inputBox}>
-          <Ionicons name="search-outline" size={18} color={Colors.gray} />
+          <Icon family="ion" name="search-outline" size={18} color={Colors.gray} />
           <TextInput
             style={styles.input}
-            placeholder="Search products..."
+            placeholder="Rechercher..."
             placeholderTextColor={Colors.mediumGray}
             value={query}
             onChangeText={handleChange}
@@ -84,28 +98,34 @@ export default function SearchScreen() {
           />
           {query.length > 0 && (
             <TouchableOpacity onPress={() => { setQuery(''); setMode('empty'); }}>
-              <Ionicons name="close-circle" size={18} color={Colors.gray} />
+              <Icon family="ion" name="close-circle" size={18} color={Colors.gray} />
             </TouchableOpacity>
           )}
         </View>
         <TouchableOpacity style={styles.cameraBtn} onPress={handleCamera}>
-          <Ionicons name="camera-outline" size={22} color={Colors.black} />
+          <Icon family="ion" name="camera-outline" size={22} color={Colors.black} />
         </TouchableOpacity>
       </View>
 
-      {/* ─── Empty State ─── */}
+      {/* Empty state */}
       {mode === 'empty' && (
         <View style={styles.body}>
-          <Text style={styles.sTitle}>Recent Searches</Text>
+          <Text style={styles.sTitle}>Recherches récentes</Text>
           <View style={styles.tagWrap}>
-            {RECENTS.map((s) => (
-              <TouchableOpacity key={s} style={styles.recentTag} onPress={() => handleChange(s)}>
-                <Ionicons name="time-outline" size={14} color={Colors.gray} />
-                <Text style={styles.recentText}>{s}</Text>
-              </TouchableOpacity>
+            {recents.map((s) => (
+              <View key={s} style={styles.recentTag}>
+                <TouchableOpacity onPress={() => handleSelectRecent(s)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Icon family="ion" name="time-outline" size={14} color={Colors.gray} />
+                  <Text style={styles.recentText}>{s}</Text>
+                </TouchableOpacity>
+                {/* ✅ Supprimer recherche récente */}
+                <TouchableOpacity onPress={() => handleRemoveRecent(s)} style={{ marginLeft: 6 }}>
+                  <Icon family="ion" name="close" size={14} color={Colors.gray} />
+                </TouchableOpacity>
+              </View>
             ))}
           </View>
-          <Text style={[styles.sTitle, { marginTop: 24 }]}>Popular</Text>
+          <Text style={[styles.sTitle, { marginTop: 24 }]}>Populaire</Text>
           <View style={styles.tagWrap}>
             {POP_TAGS.map((t) => (
               <TouchableOpacity
@@ -120,12 +140,13 @@ export default function SearchScreen() {
         </View>
       )}
 
-      {/* ─── Results ─── */}
+      {/* Résultats */}
       {mode === 'results' && (
         <FlatList
           data={results}
           keyExtractor={(p) => p.id}
           contentContainerStyle={styles.resultList}
+          showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={styles.empty}>
               <Text style={styles.emptyIcon}>🔍</Text>
@@ -133,22 +154,47 @@ export default function SearchScreen() {
             </View>
           }
           renderItem={({ item }) => (
-            <TouchableOpacity style={styles.resultRow} onPress={() => router.push('/product')}>
-              <Image source={{ uri: item.img }} style={styles.resultImg} />
+            <TouchableOpacity
+              style={styles.resultRow}
+              onPress={() => { hapticLight(); router.push({ pathname: '/product', params: { id: item.id } }); }}
+            >
+              <Image source={{ uri: item.images[0] }} style={styles.resultImg} />
               <View style={styles.resultInfo}>
+                <Text style={styles.resultBrand}>{item.brand}</Text>
                 <Text style={styles.resultName}>{item.name}</Text>
-                <Text style={styles.resultCat}>{item.cat}</Text>
-                <Text style={styles.resultPrice}>{item.price}</Text>
+                <View style={styles.resultMeta}>
+                  <Icon family="fa5" name="star" size={10} color="#FFB800" />
+                  <Text style={styles.resultRating}>{item.rating}</Text>
+                </View>
+                <Text style={styles.resultPrice}>${item.price}</Text>
               </View>
-              <TouchableOpacity style={styles.resultFav}>
-                <Ionicons name="heart-outline" size={20} color={Colors.gray} />
-              </TouchableOpacity>
+              <View style={styles.resultActions}>
+                {/* ✅ Heart actif */}
+                <TouchableOpacity
+                  style={[styles.resultBtn, has(item.id) && styles.resultBtnHeart]}
+                  onPress={() => handleWishlist(item)}
+                >
+                  <Icon
+                    family="ion"
+                    name={has(item.id) ? 'heart' : 'heart-outline'}
+                    size={18}
+                    color={has(item.id) ? Colors.danger : Colors.gray}
+                  />
+                </TouchableOpacity>
+                {/* ✅ Panier actif */}
+                <TouchableOpacity
+                  style={[styles.resultBtn, styles.resultBtnCart]}
+                  onPress={() => handleAddCart(item)}
+                >
+                  <Icon family="mci" name="cart-plus" size={18} color={Colors.white} />
+                </TouchableOpacity>
+              </View>
             </TouchableOpacity>
           )}
         />
       )}
 
-      {/* ─── Image Scan (Écran 31 - Recognizing) ─── */}
+      {/* Image scan */}
       {mode === 'image_scan' && imgUri && (
         <View style={styles.scanArea}>
           <View style={styles.scanCard}>
@@ -165,30 +211,33 @@ export default function SearchScreen() {
         </View>
       )}
 
-      {/* ─── Image Results (Écrans 32-33) ─── */}
+      {/* Image résultats */}
       {mode === 'image_found' && imgUri && (
         <View style={styles.imgResultArea}>
-          <View style={styles.imgPreviewRow}>
+          <TouchableOpacity style={styles.imgPreviewRow} onPress={() => setMode('results')}>
             <Image source={{ uri: imgUri }} style={styles.imgPreview} />
             <View style={styles.imgFound}>
-              <Text style={styles.imgFoundTitle}>✅ Image reconnue</Text>
-              <Text style={styles.imgFoundSub}>12 articles similaires trouvés</Text>
+              <Text style={styles.imgFoundTitle}>✅ Image reconnue !</Text>
+              <Text style={styles.imgFoundSub}>{PRODUCTS.length} articles similaires trouvés</Text>
             </View>
-          </View>
+          </TouchableOpacity>
           <Text style={styles.sTitle}>Articles similaires</Text>
           <FlatList
-            data={ALL.slice(0, 4)}
+            data={PRODUCTS.slice(0, 6)}
             numColumns={2}
             keyExtractor={(p) => `img-${p.id}`}
-            contentContainerStyle={{ gap: 12 }}
+            contentContainerStyle={{ gap: 12, paddingBottom: 40 }}
             columnWrapperStyle={{ gap: 12 }}
             renderItem={({ item }) => (
               <TouchableOpacity
                 style={styles.imgCard}
-                onPress={() => router.push('/product')}
+                onPress={() => router.push({ pathname: '/product', params: { id: item.id } })}
               >
-                <Image source={{ uri: item.img }} style={styles.imgCardImg} />
-                <Text style={styles.imgCardPrice}>{item.price}</Text>
+                <Image source={{ uri: item.images[0] }} style={styles.imgCardImg} />
+                <View style={styles.imgCardInfo}>
+                  <Text style={styles.imgCardName} numberOfLines={1}>{item.name}</Text>
+                  <Text style={styles.imgCardPrice}>${item.price}</Text>
+                </View>
               </TouchableOpacity>
             )}
           />
@@ -198,50 +247,55 @@ export default function SearchScreen() {
   );
 }
 
-const { width: W } = Dimensions.get('window');
-
 const styles = StyleSheet.create({
-  safe:        { flex: 1, backgroundColor: Colors.white },
-  searchRow:   { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 10 },
-  backBtn:     { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
-  inputBox:    { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.lightGray, borderRadius: 14, paddingHorizontal: 14, height: 48, gap: 8 },
-  input:       { flex: 1, fontFamily: Fonts.regular, fontSize: 15, color: Colors.black },
-  cameraBtn:   { width: 48, height: 48, borderRadius: 14, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
-  body:        { flex: 1, paddingHorizontal: 20, paddingTop: 12 },
-  sTitle:      { fontFamily: Fonts.bold, fontSize: FontSizes.md, color: Colors.black, marginBottom: 12 },
-  tagWrap:     { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  recentTag:   { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.lightGray, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 },
-  recentText:  { fontFamily: Fonts.regular, fontSize: 13, color: Colors.black },
-  popTag:      { backgroundColor: Colors.primaryLight, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
-  popText:     { fontFamily: Fonts.medium, fontSize: 13, color: Colors.primary },
-  resultList:  { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40 },
-  resultRow:   { flexDirection: 'row', alignItems: 'center', marginBottom: 14, gap: 12 },
-  resultImg:   { width: 72, height: 72, borderRadius: 14, resizeMode: 'cover' },
-  resultInfo:  { flex: 1 },
-  resultName:  { fontFamily: Fonts.semibold, fontSize: 15, color: Colors.black },
-  resultCat:   { fontFamily: Fonts.regular, fontSize: 12, color: Colors.gray, marginTop: 2 },
-  resultPrice: { fontFamily: Fonts.bold, fontSize: 15, color: Colors.primary, marginTop: 4 },
-  resultFav:   { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
-  empty:       { alignItems: 'center', paddingTop: 60 },
-  emptyIcon:   { fontSize: 48, marginBottom: 12 },
-  emptyText:   { fontFamily: Fonts.regular, fontSize: 15, color: Colors.gray },
-  scanArea:    { flex: 1, alignItems: 'center', paddingTop: 24, paddingHorizontal: 32 },
-  scanCard:    { width: W - 64, height: W - 64, borderRadius: 20, overflow: 'hidden', marginBottom: 24 },
-  scanImg:     { width: '100%', height: '100%', resizeMode: 'cover' },
-  scanOverlay: { ...StyleSheet.absoluteFillObject as any, backgroundColor: 'rgba(59,94,248,0.15)' },
-  scanCornerTL: { position: 'absolute', top: 16, left: 16, width: 28, height: 28, borderTopWidth: 3, borderLeftWidth: 3, borderColor: Colors.primary, borderTopLeftRadius: 6 },
-  scanCornerTR: { position: 'absolute', top: 16, right: 16, width: 28, height: 28, borderTopWidth: 3, borderRightWidth: 3, borderColor: Colors.primary, borderTopRightRadius: 6 },
-  scanCornerBL: { position: 'absolute', bottom: 16, left: 16, width: 28, height: 28, borderBottomWidth: 3, borderLeftWidth: 3, borderColor: Colors.primary, borderBottomLeftRadius: 6 },
-  scanCornerBR: { position: 'absolute', bottom: 16, right: 16, width: 28, height: 28, borderBottomWidth: 3, borderRightWidth: 3, borderColor: Colors.primary, borderBottomRightRadius: 6 },
-  scanText:    { fontFamily: Fonts.bold, fontSize: 18, color: Colors.primary },
-  scanSub:     { fontFamily: Fonts.regular, fontSize: 14, color: Colors.gray, marginTop: 8 },
+  safe:          { flex: 1, backgroundColor: Colors.white },
+  searchRow:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, gap: 10 },
+  backBtn:       { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
+  inputBox:      { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.lightGray, borderRadius: 14, paddingHorizontal: 14, height: 48, gap: 8 },
+  input:         { flex: 1, fontFamily: Fonts.regular, fontSize: 15, color: Colors.black },
+  cameraBtn:     { width: 48, height: 48, borderRadius: 14, backgroundColor: Colors.lightGray, justifyContent: 'center', alignItems: 'center' },
+  body:          { flex: 1, paddingHorizontal: 20, paddingTop: 12 },
+  sTitle:        { fontFamily: Fonts.bold, fontSize: FontSizes.md, color: Colors.black, marginBottom: 12 },
+  tagWrap:       { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  recentTag:     { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.lightGray, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20 },
+  recentText:    { fontFamily: Fonts.regular, fontSize: 13, color: Colors.black },
+  popTag:        { backgroundColor: Colors.primaryLight, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
+  popText:       { fontFamily: Fonts.medium, fontSize: 13, color: Colors.primary },
+  resultList:    { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40 },
+  resultRow:     { flexDirection: 'row', alignItems: 'center', marginBottom: 14, gap: 12, backgroundColor: Colors.lightGray, borderRadius: 16, padding: 12 },
+  resultImg:     { width: 70, height: 70, borderRadius: 12, resizeMode: 'cover' },
+  resultInfo:    { flex: 1 },
+  resultBrand:   { fontFamily: Fonts.regular, fontSize: 11, color: Colors.gray },
+  resultName:    { fontFamily: Fonts.semibold, fontSize: 14, color: Colors.black, marginTop: 2 },
+  resultMeta:    { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  resultRating:  { fontFamily: Fonts.regular, fontSize: 11, color: Colors.black },
+  resultPrice:   { fontFamily: Fonts.bold, fontSize: 15, color: Colors.primary, marginTop: 4 },
+  resultActions: { gap: 8 },
+  resultBtn:     { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.white, justifyContent: 'center', alignItems: 'center' },
+  resultBtnHeart:{ backgroundColor: '#FFF0F0' },
+  resultBtnCart: { backgroundColor: Colors.primary },
+  empty:         { alignItems: 'center', paddingTop: 60 },
+  emptyIcon:     { fontSize: 48, marginBottom: 12 },
+  emptyText:     { fontFamily: Fonts.regular, fontSize: 15, color: Colors.gray },
+  scanArea:      { flex: 1, alignItems: 'center', paddingTop: 24, paddingHorizontal: 32 },
+  scanCard:      { width: W - 64, height: W - 64, borderRadius: 20, overflow: 'hidden', marginBottom: 24 },
+  scanImg:       { width: '100%', height: '100%', resizeMode: 'cover' },
+  scanOverlay:   { ...StyleSheet.absoluteFillObject as any, backgroundColor: 'rgba(59,94,248,0.15)' },
+  scanCornerTL:  { position: 'absolute', top: 16, left: 16, width: 28, height: 28, borderTopWidth: 3, borderLeftWidth: 3, borderColor: Colors.primary, borderTopLeftRadius: 6 },
+  scanCornerTR:  { position: 'absolute', top: 16, right: 16, width: 28, height: 28, borderTopWidth: 3, borderRightWidth: 3, borderColor: Colors.primary, borderTopRightRadius: 6 },
+  scanCornerBL:  { position: 'absolute', bottom: 16, left: 16, width: 28, height: 28, borderBottomWidth: 3, borderLeftWidth: 3, borderColor: Colors.primary, borderBottomLeftRadius: 6 },
+  scanCornerBR:  { position: 'absolute', bottom: 16, right: 16, width: 28, height: 28, borderBottomWidth: 3, borderRightWidth: 3, borderColor: Colors.primary, borderBottomRightRadius: 6 },
+  scanText:      { fontFamily: Fonts.bold, fontSize: 18, color: Colors.primary },
+  scanSub:       { fontFamily: Fonts.regular, fontSize: 14, color: Colors.gray, marginTop: 8 },
   imgResultArea: { flex: 1, paddingHorizontal: 20 },
   imgPreviewRow: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 16, marginBottom: 8 },
-  imgPreview:  { width: 80, height: 80, borderRadius: 16, resizeMode: 'cover' },
-  imgFound:    { flex: 1 },
+  imgPreview:    { width: 80, height: 80, borderRadius: 16, resizeMode: 'cover' },
+  imgFound:      { flex: 1 },
   imgFoundTitle: { fontFamily: Fonts.bold, fontSize: 15, color: Colors.success },
-  imgFoundSub: { fontFamily: Fonts.regular, fontSize: 13, color: Colors.gray, marginTop: 4 },
-  imgCard:     { flex: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: Colors.lightGray },
-  imgCardImg:  { width: '100%', height: 140, resizeMode: 'cover' },
-  imgCardPrice: { fontFamily: Fonts.bold, fontSize: 13, color: Colors.black, padding: 8 },
+  imgFoundSub:   { fontFamily: Fonts.regular, fontSize: 13, color: Colors.gray, marginTop: 4 },
+  imgCard:       { flex: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: Colors.lightGray },
+  imgCardImg:    { width: '100%', height: 140, resizeMode: 'cover' },
+  imgCardInfo:   { padding: 10 },
+  imgCardName:   { fontFamily: Fonts.medium, fontSize: 12, color: Colors.black },
+  imgCardPrice:  { fontFamily: Fonts.bold, fontSize: 14, color: Colors.primary, marginTop: 3 },
 });
