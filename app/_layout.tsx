@@ -1,5 +1,7 @@
+import { ToastProvider } from '@/components/ui/Toast';
 import { AuthProvider } from '@/store/AuthContext';
 import { CartProvider } from '@/store/CartContext';
+import { WishlistProvider } from '@/store/WishlistContext';
 import {
   Poppins_300Light, Poppins_400Regular,
   Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold,
@@ -22,48 +24,51 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
 
   return (
-    <AuthProvider><CartProvider>
-      <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(onboarding)" />
-        <Stack.Screen name="(tabs)" />
-        {/* 16-38 */}
-        <Stack.Screen name="flash-sale"    options={{ animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="live"          options={{ animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="story"         options={{ animation: 'fade', presentation: 'transparentModal' }} />
-        <Stack.Screen name="shop-clothing" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="search"        options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="filter"        options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
-        <Stack.Screen name="product"       options={{ animation: 'slide_from_right' }} />
-        {/* 39-60 */}
-        <Stack.Screen name="reviews"          options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="recently-viewed"  options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="payment"          options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="add-voucher"      options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
-        <Stack.Screen name="shipping"         options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="payment-method"   options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="payment-progress" options={{ animation: 'fade', gestureEnabled: false }} />
-        <Stack.Screen name="payment-success"  options={{ animation: 'fade', gestureEnabled: false }} />
-        <Stack.Screen name="payment-failed"   options={{ animation: 'fade' }} />
-        <Stack.Screen name="order-status"     options={{ animation: 'slide_from_right' }} />
-        {/* 61-101 */}
-        <Stack.Screen name="write-review"     options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="chat"             options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="rewards"          options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="my-vouchers"      options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="settings"         options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="settings-profile" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="settings-cards"   options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="payment-history"  options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="manage-addresses" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="edit-address"     options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="choose-options"   options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="size-guide"       options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="delete-account"   options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="about"            options={{ animation: 'slide_from_right' }} />
-      </Stack>
-    </CartProvider></AuthProvider>
+    <AuthProvider>
+      <CartProvider>
+        <WishlistProvider>
+          <ToastProvider>
+            <StatusBar style="auto" />
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="(auth)" />
+              <Stack.Screen name="(onboarding)" />
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="flash-sale"      options={{ animation: 'slide_from_bottom' }} />
+              <Stack.Screen name="live"            options={{ animation: 'slide_from_bottom' }} />
+              <Stack.Screen name="story"           options={{ animation: 'fade', presentation: 'transparentModal' }} />
+              <Stack.Screen name="shop-clothing"   options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="search"          options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="filter"          options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
+              <Stack.Screen name="product"         options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="reviews"         options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="recently-viewed" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="payment"         options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="add-voucher"     options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
+              <Stack.Screen name="shipping"        options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="payment-method"  options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="payment-progress" options={{ animation: 'fade', gestureEnabled: false }} />
+              <Stack.Screen name="payment-success"  options={{ animation: 'fade', gestureEnabled: false }} />
+              <Stack.Screen name="payment-failed"   options={{ animation: 'fade' }} />
+              <Stack.Screen name="order-status"    options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="write-review"    options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="chat"            options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="rewards"         options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="my-vouchers"     options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="settings"        options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="settings-profile" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="settings-cards"  options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="payment-history" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="manage-addresses" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="edit-address"    options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="choose-options"  options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="size-guide"      options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="delete-account"  options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="about"           options={{ animation: 'slide_from_right' }} />
+            </Stack>
+          </ToastProvider>
+        </WishlistProvider>
+      </CartProvider>
+    </AuthProvider>
   );
 }

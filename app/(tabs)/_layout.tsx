@@ -1,24 +1,53 @@
-// app/(tabs)/_layout.tsx — REMPLACER TOUT LE FICHIER
+import { Colors } from '@/constants/Colors';
+import { Fonts } from '@/constants/Typography';
+import { useCart } from '@/store/CartContext';
+import { useWishlist } from '@/store/WishlistContext';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
+function Badge({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <View style={b.wrap}>
+      <Text style={b.text}>{count > 9 ? '9+' : count}</Text>
+    </View>
+  );
+}
 
-function TabIcon({ name, color, focused }: { name: IconName; color: string; focused: boolean }) {
-  const iconName: IconName = focused ? name : `${name}-outline` as IconName;
-  return <Ionicons name={iconName} size={24} color={color} />;
+const b = StyleSheet.create({
+  wrap: { position: 'absolute', top: -4, right: -6, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: Colors.danger, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 3, borderWidth: 1.5, borderColor: Colors.white },
+  text: { fontFamily: Fonts.bold, fontSize: 8, color: Colors.white },
+});
+
+type IonName = React.ComponentProps<typeof Ionicons>['name'];
+
+function TabIcon({ name, color, focused, badge }: {
+  name: IonName; color: string; focused: boolean; badge?: number;
+}) {
+  return (
+    <View style={{ width: 26, height: 26, justifyContent: 'center', alignItems: 'center' }}>
+      <Ionicons
+        name={focused ? name : `${name}-outline` as IonName}
+        size={24} color={color}
+      />
+      {badge !== undefined && <Badge count={badge} />}
+    </View>
+  );
 }
 
 export default function TabsLayout() {
+  const { itemCount } = useCart();
+  const { count }     = useWishlist();
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#3B5EF8',
-        tabBarInactiveTintColor: '#8E8E93',
+        tabBarActiveTintColor: Colors.primary,
+        tabBarInactiveTintColor: Colors.gray,
         tabBarStyle: {
-          backgroundColor: '#FFFFFF',
+          backgroundColor: Colors.white,
           borderTopWidth: 0,
           elevation: 12,
           shadowColor: '#000',
@@ -29,57 +58,14 @@ export default function TabsLayout() {
           paddingBottom: Platform.OS === 'ios' ? 24 : 8,
           paddingTop: 8,
         },
-        tabBarLabelStyle: {
-          fontFamily: 'Poppins-Medium',
-          fontSize: 10,
-        },
+        tabBarLabelStyle: { fontFamily: 'Poppins-Medium', fontSize: 10 },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Accueil',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="home" color={color} focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="wishlist"
-        options={{
-          title: 'Favoris',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="heart" color={color} focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="orders"
-        options={{
-          title: 'Commandes',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="receipt" color={color} focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="shop"
-        options={{
-          title: 'Boutique',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="bag" color={color} focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="cart"
-        options={{
-          title: 'Panier',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="cart" color={color} focused={focused} />
-          ),
-        }}
-      />
+      <Tabs.Screen name="index"    options={{ title: 'Accueil',   tabBarIcon: p => <TabIcon {...p} name="home" /> }} />
+      <Tabs.Screen name="wishlist" options={{ title: 'Favoris',   tabBarIcon: p => <TabIcon {...p} name="heart"    badge={count} /> }} />
+      <Tabs.Screen name="orders"   options={{ title: 'Commandes', tabBarIcon: p => <TabIcon {...p} name="receipt" /> }} />
+      <Tabs.Screen name="cart"     options={{ title: 'Panier',    tabBarIcon: p => <TabIcon {...p} name="bag"      badge={itemCount} /> }} />
+      <Tabs.Screen name="shop"     options={{ title: 'Shop',      tabBarIcon: p => <TabIcon {...p} name="storefront" /> }} />
     </Tabs>
   );
 }
