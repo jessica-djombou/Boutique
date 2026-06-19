@@ -4,11 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useEffect, useRef } from 'react';
 import {
-    Animated, Dimensions,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Animated, Dimensions,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -74,8 +74,8 @@ const styles = StyleSheet.create({
   iconBg:      { width: 100, height: 100, borderRadius: 50, backgroundColor: Colors.primaryLight, justifyContent: 'center', alignItems: 'center', marginBottom: 24, shadowColor: Colors.primary, shadowOpacity: 0.2, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 8 },
   title:       { fontFamily: Fonts.bold, fontSize: FontSizes.hero, color: Colors.black, letterSpacing: -1 },
   subtitle:    { fontFamily: Fonts.regular, fontSize: FontSizes.base, color: Colors.gray, textAlign: 'center', marginTop: 8, lineHeight: 22 },
-  bottom:      { paddingHorizontal: 32, paddingBottom: 24 },
-  primaryBtn:  { backgroundColor: Colors.primary, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 20, shadowColor: Colors.primary, shadowOpacity: 0.35, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 6 },
+  bottom:      { paddingHorizontal: 34, paddingBottom: 24},
+  primaryBtn:  { backgroundColor: Colors.primary, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 20, shadowColor: Colors.primary, shadowOpacity: 0.35, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 6 },
   primaryBtnText: { fontFamily: Fonts.semibold, fontSize: 16, color: Colors.white },
   linkBtn:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   linkText:    { fontFamily: Fonts.medium, fontSize: 14, color: Colors.charcoal },
