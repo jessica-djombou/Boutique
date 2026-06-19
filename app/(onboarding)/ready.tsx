@@ -60,4 +60,4 @@ const styles = StyleSheet.create({
   dots:      { flexDirection: 'row', gap: 6, justifyContent: 'center', marginBottom: 16 },
   dot:       { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.mediumGray },
   dotActive: { width: 20, backgroundColor: Colors.primary },
-});
+}); 
